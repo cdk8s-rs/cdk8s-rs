@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn helm_4_3_3_markers_give_the_origin() {
-        // As Helm 4.3.3 writes it (`l3b2/README.md` of the research).
+        // As Helm 4.3.3 writes it.
         let stdout = "---\n# Source: probe/crds/as.yaml\napiVersion: v1\nkind: A\n---\nkind: B\n\
                       ---\n# Source: probe/charts/sub/crds/subs.yaml\nkind: C\n\
                       ---\n# Source: probe/templates/plain.yaml\nkind: D\n\

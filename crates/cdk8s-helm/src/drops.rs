@@ -18,7 +18,7 @@
 //!   happen on the private copy, which holds no link and whose
 //!   `.helmignore` is checked first.
 //!
-//! Over the ten charts of the study, a successful render wrote only the
+//! Over the ten charts tried, a successful render wrote only the
 //! deprecation record (grafana).
 //!
 //! **The contract.** Each non-empty line must be exactly one of:

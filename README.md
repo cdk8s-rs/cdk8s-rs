@@ -129,16 +129,12 @@ are in [ARCHITECTURE.md](docs/ARCHITECTURE.md#versions-and-compatibility).
 The CI runs every check on Linux, and the tests on macOS and Windows too. It does not test running Helm on Windows
 ([details](docs/ARCHITECTURE.md#rust-version-and-platforms)).
 
-## Development
+## Contributing
 
-```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-```
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a bug, build the project, run its tests and propose a change.
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and its trade-offs.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to report a bug and propose a change, and
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design and its trade-offs. To report a vulnerability, see
-[SECURITY.md](SECURITY.md): please do not open a public issue.
+To report a vulnerability, follow [SECURITY.md](SECURITY.md): please do not describe it in a public issue.
 
 ## License
 
