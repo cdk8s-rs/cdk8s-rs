@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn helm_4_3_3_records_are_parsed() {
-        // Verbatim from Helm 4.3.3 (`edge-chart` of the study).
+        // Verbatim from Helm 4.3.3.
         assert_eq!(
             attrs(r#"level=INFO msg="skipping unknown hooks" hookTypes=bogus"#),
             pairs(&[("level", "INFO"), ("msg", "skipping unknown hooks"), ("hookTypes", "bogus")])

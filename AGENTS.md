@@ -1,7 +1,8 @@
 # AGENTS.md — rules for agents working on cdk8s-rs
 
-These rules apply to every contribution, in every crate. They complement
-`README.md` (usage, development commands) and `docs/ARCHITECTURE.md`
+These rules are written for agents. The technical ones (§ 3 to § 7) hold for
+every change, in every crate. They complement `README.md` (usage),
+`CONTRIBUTING.md` (how anyone contributes) and `docs/ARCHITECTURE.md`
 (design); they do not repeat them. If a rule here conflicts with a
 documented decision, stop and report the conflict; do not pick one.
 
@@ -22,8 +23,8 @@ documented decision, stop and report the conflict; do not pick one.
 - Never commit, push, merge or rebase a shared branch without an explicit
   request in the current conversation. Approval of one step does not carry
   over to the next.
-- Commit messages follow the existing style: `<step>: <imperative summary>`,
-  then a body explaining what changed and why.
+- Commit messages are `<area>: <imperative summary>`, where the area is a
+  crate, `docs`, `ci`…, then a body explaining what changed and why.
 - Stay within the requested scope. If a fix outside it is needed, explain
   why and ask before doing it. Do not reformat, rename or edit unrelated
   files.
@@ -66,10 +67,16 @@ python3 scripts/gen-kinds.py --check
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps
 RUSTDOCFLAGS="-D warnings" cargo doc --locked -p cdk8s-core --no-deps --features include
 scripts/check-boundaries.sh
+cargo package --locked -p cdk8s-core
+cargo package --locked -p cdk8s-helm --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
+cargo package --locked -p cdk8s-crdgen --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
+examples/tutorial/follow.sh
 ```
 
-They run with the Rust version of the CI's `check` job. The minimum version,
-`rust-version` in `Cargo.toml`, has its own commands:
+`cargo package` refuses uncommitted changes: before a commit, run it on a
+copy. `follow.sh` needs the network. All of them run with the Rust version of
+the CI's `check` job. The minimum version, `rust-version` in `Cargo.toml`, has
+its own commands:
 
 ```bash
 cargo +1.89.0 check --locked -p cdk8s-core

@@ -2,16 +2,20 @@
 
 ## Supported versions
 
-cdk8s-rs is a prototype and has no published release yet. Fixes go to the `main` branch only.
+cdk8s-rs is a prototype (`0.x`), and no version is published on crates.io yet. Only the latest state of the `main`
+branch gets security fixes.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue, discussion or pull request.
+Please do not describe the problem in a public issue, discussion or pull request.
 
-Report it privately on GitHub: open the [Security tab](https://github.com/cdk8s-rs/cdk8s-rs/security) of this
-repository, then choose **Report a vulnerability**. The report stays private until an advisory is published.
+Look at the [Security tab](https://github.com/cdk8s-rs/cdk8s-rs/security) of this repository:
 
-Please include:
+- if it has a **Report a vulnerability** button, use it: only you and the maintainer see the report;
+- if it does not, open an issue that says only that you have a vulnerability to report, with no detail at all. The
+  maintainer then opens a private security advisory on GitHub and invites you to it. Give the details there.
+
+In the private report, please include:
 
 - the crate and the commit you use, and your operating system;
 - the smallest program, chart, CRD or YAML that shows the problem;
