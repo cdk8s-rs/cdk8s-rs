@@ -1,0 +1,3 @@
+{{- if .Values.failWith }}
+{{- fail (printf "refused: %s" .Values.failWith) }}
+{{- end }}

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: diagnostics-parse
+description: A template that does not parse.
+version: 1.0.0

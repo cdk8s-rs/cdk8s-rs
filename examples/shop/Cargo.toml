@@ -1,0 +1,21 @@
+[package]
+name = "shop"
+description = "Example cdk8s-rs app: reusable constructs, generated CRD types, a local Helm chart, imported YAML, transforms and a custom layout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# `include`: the operations team's YAML, imported as typed objects.
+cdk8s-core = { workspace = true, features = ["include", "k8s-openapi"] }
+# The cache's local chart, rendered by Helm 4.3.3.
+cdk8s-helm = { workspace = true, features = ["k8s-openapi"] }
+# Select the Kubernetes API version of your cluster here, e.g. "v1_35".
+k8s-openapi = { workspace = true, features = ["latest"] }
+serde.workspace = true
+# The values of the cache's chart, and the image-pinning transform.
+serde_json.workspace = true
+shop-crds.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,125 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The jobs only read the repository. Actions are pinned by commit, since a tag
+# can move; the comment gives the version. For rust-toolchain, a commit of its
+# master branch: those of its version branches do not last.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # A large generated CRD crate peaks at 1.6-2.6 GiB while compiling (full
+  # Kyverno with and without shape sharing). Two at a time stays within an
+  # 8 GB machine.
+  CARGO_BUILD_JOBS: 2
+  # Full debug info makes each test binary about 150 MB, and the job then
+  # fills the runner's disk: the linker dies with a bus error. Line tables
+  # keep the file and line numbers of backtraces.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # Every check, on Linux with a recent stable Rust.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.101.0
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Unit, integration and doc tests of every crate, including the
+      # generated-code drift tests and the shop's golden manifests.
+      - run: cargo test --locked --workspace
+      # Manifest import, alone and with the k8s-openapi kinds.
+      - run: cargo clippy --locked -p cdk8s-core --all-targets --features include -- -D warnings
+      - run: cargo clippy --locked -p cdk8s-core --all-targets --features include,k8s-openapi -- -D warnings
+      - run: cargo test --locked -p cdk8s-core --features include
+      - run: cargo test --locked -p cdk8s-core --features include,k8s-openapi
+      # A dependency of the user's app may turn this serde_json feature on for
+      # the whole build; numbers must still be written as numbers.
+      - run: cargo test --locked -p cdk8s-core --features include,serde_json/arbitrary_precision
+      # Likewise for this one, which keeps the keys of a JSON object in
+      # insertion order: they must still be written sorted.
+      - run: cargo test --locked -p cdk8s-core --features include,serde_json/preserve_order
+      # cdk8s-helm with the built-in kinds as its default.
+      - run: cargo clippy --locked -p cdk8s-helm --all-targets --features k8s-openapi -- -D warnings
+      - run: cargo test --locked -p cdk8s-helm --features k8s-openapi
+      # `Kinds::kubernetes()` must match the pinned k8s-openapi release.
+      - run: python3 scripts/gen-kinds.py --check
+      - run: cargo doc --locked --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo doc --locked -p cdk8s-core --no-deps --features include
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # The crate boundaries: the core usable without k8s-openapi and
+      # knowing no other crate, Helm below GitOps, no network client in the
+      # GitOps library, no Kubernetes types in its CLI. Crates not created
+      # yet are reported as skipped.
+      - run: scripts/check-boundaries.sh
+      # The archives for crates.io: each has the files it needs to build, and
+      # its internal dependency has a version. Their tests are not run. The
+      # core is not on crates.io yet: the other two get the workspace's.
+      - run: cargo package --locked -p cdk8s-core
+      - run: cargo package --locked -p cdk8s-helm --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
+      - run: cargo package --locked -p cdk8s-crdgen --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
+      # cdk8s-helm against the real Helm, pinned by checksum: the canary,
+      # a local chart, hooks.
+      - name: Install Helm 4.3.3
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/helm.tar.gz" https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
+          echo "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656  $RUNNER_TEMP/helm.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP" linux-amd64/helm
+      - run: cargo test --locked -p cdk8s-helm -- --include-ignored
+        env:
+          CDK8S_HELM: ${{ runner.temp }}/linux-amd64/helm
+      # The tutorial's Helm steps, which find `helm` on PATH like a user.
+      - run: PATH="$RUNNER_TEMP/linux-amd64:$PATH" cargo test --locked -p tutorial -- --include-ignored
+      # The shop example, whose cache is a local Helm chart: its golden
+      # files, the binary and the checks on the synthesized app.
+      - run: PATH="$RUNNER_TEMP/linux-amd64:$PATH" cargo test --locked -p shop -- --include-ignored
+
+  # The oldest Rust the crates support: `rust-version` in Cargo.toml.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.89.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Each crate alone, as its users build it: without the features and
+      # dev-dependencies of the rest of the workspace.
+      - run: cargo check --locked -p cdk8s-core
+      - run: cargo check --locked -p cdk8s-helm
+      - run: cargo check --locked -p cdk8s-crdgen
+      - run: cargo test --locked --workspace
+      - run: cargo test --locked -p cdk8s-core --features include
+
+  # The other platforms. What needs the real Helm (a Linux binary pinned by
+  # checksum) or a feature set of its own stays in `check`. The tests that run
+  # a fake Helm, a shell script, run on macOS but not on Windows.
+  platforms:
+    strategy:
+      # The failure of one platform must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.101.0
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace

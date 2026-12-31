@@ -1,0 +1,11 @@
+{{- if .Values.mixedHook }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-mixed
+  annotations:
+    helm.sh/hook: "pre-install,test"
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+    keep.example.com/note: kept
+{{- end }}

@@ -1,0 +1,51 @@
+# The values of the cache chart. values.schema.json checks them.
+
+image:
+  repository: docker.io/valkey/valkey
+  # Default: the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+# Valkey's configuration (valkey.conf).
+config:
+  maxMemory: 256mb
+  maxMemoryPolicy: allkeys-lru
+
+service:
+  port: 6379
+
+serviceAccount:
+  create: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 320Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# A NetworkPolicy letting every pod of the release's namespace reach the cache.
+networkPolicy:
+  enabled: true
+
+# Without persistence, the data lives in an emptyDir and is lost with the pod.
+persistence:
+  enabled: false
+  size: 1Gi

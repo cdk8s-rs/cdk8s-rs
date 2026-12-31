@@ -1,0 +1,4 @@
+apiVersion: v2
+name: minimal
+description: The process layer's test chart; no hooks, no CRDs.
+version: 0.1.0

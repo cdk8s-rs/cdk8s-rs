@@ -1,0 +1,156 @@
+[package]
+name = "tutorial"
+description = "The programs of docs/tutorial/README.md, checked against the document by tests/tutorial.rs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+autobins = false
+autoexamples = false
+
+[dependencies]
+cdk8s-core = { workspace = true, features = ["k8s-openapi", "include"] }
+cdk8s-helm = { workspace = true, features = ["k8s-openapi"] }
+k8s-openapi = { workspace = true, features = ["latest"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+cdk8s-crdgen.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "step03"
+path = "steps/step03.rs"
+test = false
+
+[[bin]]
+name = "step04"
+path = "steps/step04.rs"
+test = false
+
+[[bin]]
+name = "step05"
+path = "steps/step05.rs"
+test = false
+
+[[bin]]
+name = "step06"
+path = "steps/step06.rs"
+test = false
+
+[[bin]]
+name = "step07"
+path = "steps/step07.rs"
+test = false
+
+[[bin]]
+name = "step08"
+path = "steps/step08.rs"
+test = false
+
+[[bin]]
+name = "step09"
+path = "steps/step09.rs"
+test = false
+
+[[bin]]
+name = "step10"
+path = "steps/step10.rs"
+test = false
+
+[[bin]]
+name = "step11"
+path = "steps/step11.rs"
+test = false
+
+[[bin]]
+name = "step12"
+path = "steps/step12.rs"
+test = false
+
+[[bin]]
+name = "step13"
+path = "steps/step13.rs"
+test = false
+
+[[bin]]
+name = "step15"
+path = "steps/step15.rs"
+test = false
+
+[[bin]]
+name = "step15_invalid"
+path = "steps/step15_invalid.rs"
+test = false
+
+[[bin]]
+name = "step17"
+path = "steps/step17.rs"
+test = false
+
+[[bin]]
+name = "step18"
+path = "steps/step18.rs"
+test = false
+
+[[bin]]
+name = "step19"
+path = "steps/step19.rs"
+test = false
+
+[[bin]]
+name = "step20"
+path = "steps/step20.rs"
+test = false
+
+[[bin]]
+name = "step21"
+path = "steps/step21.rs"
+test = false
+
+[[bin]]
+name = "step22"
+path = "steps/step22.rs"
+test = false
+
+[[bin]]
+name = "step22_wrong"
+path = "steps/step22_wrong.rs"
+test = false
+
+[[bin]]
+name = "step23"
+path = "steps/step23.rs"
+test = false
+
+[[bin]]
+name = "step24"
+path = "steps/step24.rs"
+test = false
+
+[[bin]]
+name = "step24_unmatched"
+path = "steps/step24_unmatched.rs"
+test = false
+
+[[bin]]
+name = "step24_cluster_scoped"
+path = "steps/step24_cluster_scoped.rs"
+test = false
+
+[[bin]]
+name = "step25"
+path = "steps/step25.rs"
+test = false
+
+[[bin]]
+name = "step26"
+path = "steps/step26.rs"
+test = false
+
+[[bin]]
+name = "step26_rename"
+path = "steps/step26_rename.rs"
+test = false

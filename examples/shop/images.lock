@@ -1,0 +1,9 @@
+# The digest of every image the shop deploys: a synthesis pins each image
+# by it (src/pinning.rs), and fails on an image that is not listed here.
+# These digests are illustrative, made up for the example: replace them
+# with the real ones (e.g. `crane digest <image>`) in a real project.
+#
+# <image> <digest>
+docker.io/valkey/valkey:8.1.3 sha256:02588e93d45850b47f655a94142b802d0c159438d862e95a9d752bbae4e995b1
+ghcr.io/example/catalog:2.0.1 sha256:121a4e123a9a58a83973898f275b4fa937f40de971a275ef58f973c320ad1ce6
+ghcr.io/example/storefront:1.4.2 sha256:9c22fcfb86e9ed56073cbed7797819d336e264b018054fcf7920b8dbfd8be4c0

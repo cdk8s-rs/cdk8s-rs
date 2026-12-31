@@ -1,0 +1,154 @@
+# Synthetic CRDs exercising every mapping rule of cdk8s-crdgen.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: widgets.example.com
+spec:
+  group: example.com
+  names:
+    kind: Widget
+    plural: widgets
+  scope: Namespaced
+  versions:
+    - name: v0
+      served: false
+      storage: false
+      schema:
+        openAPIV3Schema:
+          type: object
+    - name: v1alpha1
+      served: true
+      storage: false
+      deprecated: true
+      deprecationWarning: example.com/v1alpha1 Widget is deprecated; use example.com/v1
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                size:
+                  type: integer
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          description: A Widget is a thing.
+          type: object
+          properties:
+            apiVersion: { type: string }
+            kind: { type: string }
+            metadata: { type: object }
+            spec:
+              description: |-
+                Desired state.
+
+                Example:
+                ```
+                spec: {}
+                ```
+                    indented text is not a doctest
+              type: object
+              required: [size, mode]
+              properties:
+                size:
+                  description: Number of parts.
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 10
+                ratio:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                name:
+                  type: string
+                  minLength: 3
+                  maxLength: 8
+                  pattern: '^[a-z]+$'
+                mode:
+                  type: string
+                  enum: ["fast", "slow-and-steady", "", "1st", "*"]
+                  default: slow-and-steady
+                port:
+                  x-kubernetes-int-or-string: true
+                  anyOf: [{ type: integer }, { type: string }]
+                type:
+                  description: A keyword as field name.
+                  type: string
+                priority:
+                  type: integer
+                  enum: [1, 2, 3]
+                tags:
+                  type: array
+                  maxItems: 2
+                  items:
+                    type: string
+                    maxLength: 4
+                labels:
+                  type: object
+                  maxProperties: 3
+                  additionalProperties:
+                    type: string
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required: [weight]
+                    properties:
+                      weight:
+                        type: integer
+                        minimum: 0
+                      material:
+                        type: string
+                        enum: [wood, metal]
+                config:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                extensible:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  properties:
+                    known: { type: boolean }
+                template:
+                  type: object
+                  x-kubernetes-embedded-resource: true
+                  x-kubernetes-preserve-unknown-fields: true
+                anything:
+                  type: object
+                createdAt:
+                  type: string
+                  format: date-time
+                  x-kubernetes-validations:
+                    - rule: self != ''
+                      message: must not be empty
+            status:
+              type: object
+              properties:
+                ready: { type: boolean }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: widgetclasses.example.com
+spec:
+  group: example.com
+  names:
+    kind: WidgetClass
+    plural: widgetclasses
+  scope: Cluster
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                controller: { type: string }

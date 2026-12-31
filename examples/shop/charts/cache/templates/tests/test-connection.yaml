@@ -1,0 +1,15 @@
+# `helm test`: a pod that pings the cache. Never deployed by a synthesis.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "cache.fullname" . }}-test-connection
+  labels:
+    {{- include "cache.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+spec:
+  restartPolicy: Never
+  containers:
+    - name: ping
+      image: {{ include "cache.image" . }}
+      command: ["valkey-cli", "-h", {{ include "cache.fullname" . | quote }}, "ping"]

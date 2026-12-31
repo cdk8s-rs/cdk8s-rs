@@ -1,0 +1,4 @@
+# Not part of the chart when it is packaged or rendered.
+.DS_Store
+*.swp
+*.bak

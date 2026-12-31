@@ -1,0 +1,15 @@
+cdk8s-crdgen
+Copyright 2026 Joseph Ligier
+
+Third-party material distributed with this crate, which keeps its own
+copyright:
+
+1. Flux image-automation-controller 1.3.1, as distributed with Flux 2.10.2
+   https://github.com/fluxcd/image-automation-controller
+   Copyright The Flux authors
+
+   Under the Apache License, Version 2.0, whose text is in the LICENSE file.
+   tests/fixtures/imageupdateautomations.image.toolkit.fluxcd.io.yaml is its
+   ImageUpdateAutomation CRD, with the labels of the Flux distribution.
+   tests/fixtures/defaults.rs holds Rust types generated from this CRD, with
+   its descriptions.

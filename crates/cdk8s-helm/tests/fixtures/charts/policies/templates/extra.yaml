@@ -1,0 +1,4 @@
+{{- /* Raw text from the values, as charts with extraObjects write it. */}}
+{{- with .Values.extra }}
+{{ . }}
+{{- end }}

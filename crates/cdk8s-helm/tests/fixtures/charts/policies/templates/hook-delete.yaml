@@ -1,0 +1,11 @@
+{{- if .Values.deleteHook }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-delete
+  annotations:
+    helm.sh/hook: "pre-delete"
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+    keep.example.com/note: kept
+{{- end }}

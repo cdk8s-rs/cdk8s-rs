@@ -1,0 +1,21 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  labels:
+    app.kubernetes.io/part-of: shop
+  name: storefront-tls
+  namespace: shop
+spec:
+  dnsNames:
+  - shop.example.com
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+  privateKey:
+    algorithm: ECDSA
+    rotationPolicy: Always
+    size: 256
+  secretName: storefront-tls
+  usages:
+  - server auth
+  - digital signature

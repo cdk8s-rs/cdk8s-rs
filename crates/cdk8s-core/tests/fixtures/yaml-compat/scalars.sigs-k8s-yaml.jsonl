@@ -1,0 +1,190 @@
+{"case":"v000 0400","v":256}
+{"case":"v001 0555","v":365}
+{"case":"v002 012","v":10}
+{"case":"v003 -012","v":-10}
+{"case":"v004 +012","v":10}
+{"case":"v005 0o400","v":256}
+{"case":"v006 0O400","v":256}
+{"case":"v007 00","v":0}
+{"case":"v008 0","v":0}
+{"case":"v009 -0","v":0}
+{"case":"v010 08","v":8}
+{"case":"v011 09","v":9}
+{"case":"v012 0089","v":89}
+{"case":"v013 -08","v":-8}
+{"case":"v014 0_7","v":7}
+{"case":"v015 07_7","v":63}
+{"case":"v016 0x1F","v":31}
+{"case":"v017 0X1F","v":31}
+{"case":"v018 0x_1F","v":31}
+{"case":"v019 -0x1F","v":-31}
+{"case":"v020 0b101","v":5}
+{"case":"v021 0B101","v":5}
+{"case":"v022 1_000","v":1000}
+{"case":"v023 1__0","v":10}
+{"case":"v024 +1","v":1}
+{"case":"v025 -1","v":-1}
+{"case":"v026 9223372036854775807","v":9223372036854775807}
+{"case":"v027 9223372036854775808","v":9223372036854775808}
+{"case":"v028 18446744073709551615","v":18446744073709551615}
+{"case":"v029 18446744073709551616","v":18446744073709552000}
+{"case":"v030 -9223372036854775808","v":-9223372036854775808}
+{"case":"v031 -9223372036854775809","v":-9223372036854776000}
+{"case":"v032 1e3","v":1000}
+{"case":"v033 1E3","v":1000}
+{"case":"v034 1.0e3","v":1000}
+{"case":"v035 1.5e3","v":1500}
+{"case":"v036 1e-3","v":0.001}
+{"case":"v037 1e+3","v":1000}
+{"case":"v038 .5","v":0.5}
+{"case":"v039 -.5","v":-0.5}
+{"case":"v040 +.5","v":0.5}
+{"case":"v041 1.","v":1}
+{"case":"v042 1.0","v":1}
+{"case":"v043 -1.0","v":-1}
+{"case":"v044 -0.0","v":-0}
+{"case":"v045 0.0","v":0}
+{"case":"v046 1.10","v":1.1}
+{"case":"v047 01.5","v":1.5}
+{"case":"v048 00.5","v":0.5}
+{"case":"v049 01e2","v":100}
+{"case":"v050 1_000.5","v":1000.5}
+{"case":"v051 1e400","v":"1e400"}
+{"case":"v052 1e21","v":1e+21}
+{"case":"v053 1e20","v":100000000000000000000}
+{"case":"v054 123456789012345678901234","v":1.2345678901234569e+23}
+{"case":"v055 9007199254740993.0","v":9007199254740992}
+ERROR json: unsupported value: +Inf
+ERROR json: unsupported value: -Inf
+ERROR json: unsupported value: +Inf
+ERROR json: unsupported value: NaN
+ERROR json: unsupported value: NaN
+{"case":"v061 yes","v":true}
+{"case":"v062 no","v":false}
+{"case":"v063 on","v":true}
+{"case":"v064 off","v":false}
+{"case":"v065 y","v":true}
+{"case":"v066 n","v":false}
+{"case":"v067 Y","v":true}
+{"case":"v068 N","v":false}
+{"case":"v069 YES","v":true}
+{"case":"v070 NO","v":false}
+{"case":"v071 On","v":true}
+{"case":"v072 Off","v":false}
+{"case":"v073 True","v":true}
+{"case":"v074 FALSE","v":false}
+{"case":"v075 TrUe","v":"TrUe"}
+{"case":"v076 true","v":true}
+{"case":"v077 false","v":false}
+{"case":"v078 ~","v":null}
+{"case":"v079 null","v":null}
+{"case":"v080 Null","v":null}
+{"case":"v081 NULL","v":null}
+{"case":"v082 nULL","v":"nULL"}
+{"case":"v083 2024-01-01","v":"2024-01-01"}
+{"case":"v084 2024-01-01T10:00:00Z","v":"2024-01-01T10:00:00Z"}
+{"case":"v085 1:20","v":"1:20"}
+{"case":"v086 190:20:30","v":"190:20:30"}
+{"case":"v087 12:30","v":"12:30"}
+{"case":"v088 0x","v":"0x"}
+{"case":"v089 0o","v":"0o"}
+{"case":"v090 0b","v":"0b"}
+{"case":"v091 1e","v":"1e"}
+{"case":"v092 e3","v":"e3"}
+{"case":"v093 +","v":"+"}
+ERROR yaml: line 2: block sequence entries are not allowed in this context
+{"case":"v095 .","v":"."}
+{"case":"v096 0.","v":0}
+{"case":"v097 0e0","v":0}
+{"case":"v098 1_","v":1}
+{"case":"v099 _1","v":"_1"}
+{"case":"v100 infinity","v":"infinity"}
+{"case":"v101 nan","v":"nan"}
+{"case":"v102 1,000","v":"1,000"}
+{"case":"v103 3.14.15","v":"3.14.15"}
+{"case":"v104 0755","v":493}
+{"case":"v105 0x1G","v":"0x1G"}
+{"case":"v106 1e3e3","v":"1e3e3"}
+{"case":"v107 0.1.2","v":"0.1.2"}
+{"case":"q000 '0400'","v":"0400"}
+{"case":"q001 \"yes\"","v":"yes"}
+{"case":"q002 '08'","v":"08"}
+{"case":"q003 \"1e3\"","v":"1e3"}
+{"case":"q004 '~'","v":"~"}
+{"case":"q005 \"1.0\"","v":"1.0"}
+{"case":"t000 !!str 0400","v":"0400"}
+{"case":"t001 !!str yes","v":"yes"}
+{"case":"t002 !!int \"12\"","v":12}
+{"case":"t003 !!float 1","v":1}
+{"case":"t004 !!bool yes","v":true}
+{"case":"t005 !!binary aGVsbG8=","v":"hello"}
+{"case":"t006 !custom x","v":"x"}
+{"case":"t007 !!timestamp 2024-01-01","v":"2024-01-01"}
+{"case":"t008 !!null ''","v":null}
+{"case":"t009 !!str 1.0","v":"1.0"}
+{"case":"k000 on","true":"x"}
+{"case":"k001 yes","true":"x"}
+{"case":"k002 y","true":"x"}
+{"case":"k003 n","false":"x"}
+{"case":"k004 true","true":"x"}
+{"case":"k005 False","false":"x"}
+ERROR unsupported map key of type: %!s(<nil>), key: <nil>, value: "x"
+ERROR unsupported map key of type: %!s(<nil>), key: <nil>, value: "x"
+{"1":"x","case":"k008 1"}
+{"-1":"x","case":"k009 -1"}
+{"1.5":"x","case":"k010 1.5"}
+{"256":"x","case":"k011 0400"}
+{"8":"x","case":"k012 08"}
+{"1000":"x","case":"k013 1e3"}
+{"31":"x","case":"k014 0x1F"}
+{"case":"k015 'on'","on":"x"}
+{"1":"x","case":"k016 \"1\""}
+{"case":"k017 plain","plain":"x"}
+{"2024-01-01":"x","case":"k018 2024-01-01"}
+{"1:20":"x","case":"k019 1:20"}
+{"a":2,"case":"s000 duplicate key"}
+{"a":2,"case":"s001 duplicate after quoting"}
+{"base":{"true":2,"x":1},"case":"s002 merge key","m":{"true":3,"x":1}}
+{"base":{"true":2,"x":1},"case":"s003 merge after key","m":{"true":2,"x":1}}
+{"a":[1,2],"b":[1,2],"case":"s004 anchor alias"}
+ERROR yaml: invalid map key: []interface {}{"a", "b"}
+{"case":"s006 flow map","m":{"a":1,"b":["x",true]}}
+{"case":"s007 block literal","s":"line1\nline2\n"}
+{"case":"s008 block folded","s":"a b\n"}
+{"case":"s009 keep chomp","s":"a\n\n"}
+{"a":null,"case":"s010 null value key"}
+{"case":"s011 duplicate on/true keys","true":2}
+{"case":"s012 nested duplicate","m":{"a":3,"b":2}}
+{"1":"b","case":"s013 int keys 1 and 01"}
+{"case":"s014 seq of maps","l":[{"a":1},{"b":2}]}
+{"case":"s015 escapes","s":"tab\there é A"}
+{"case":"s016 single quote escape","s":"it's"}
+{"case":"s017 multiline plain","s":"a b c"}
+{"8080":"b","case":"c000 8080 and \"8080\""}
+{"8080":"b","case":"c001 \"8080\" and 8080"}
+{"8080":"b","case":"c002 0x1F90 and 8080"}
+{"8080":"b","case":"c003 017620 and 8080"}
+{"8080":"b","case":"c004 8_080 and 8080"}
+{"8080":"b","case":"c005 +8080 and 8080"}
+{"8080":"b","case":"c006 8080.0 and 8080"}
+{"8080":"a","case":"c007 8.08e3 and \"8080\""}
+{"0":"b","case":"c008 -0 and 0"}
+{"case":"c009 true and \"true\"","true":"a"}
+{"case":"c010 yes and \"true\"","true":"b"}
+{"case":"c011 \"false\" and off","false":"b"}
+{"1.5":"b","case":"c012 1.5 and \"1.5\""}
+{"1e+06":"b","case":"c013 1e6 and \"1e+06\""}
+{"a":"b","case":"c014 escaped \"\\x61\" and a"}
+{"case":"c015 nested data 8080 and '8080'","data":{"8080":"b"}}
+{"case":"c016 flow 8080 and \"8080\"","data":{"8080":"b"}}
+ERROR unsupported map key of type: uint64, key: 0xffffffffffffffff, value: "a"
+{"0.1":"b","case":"c018 0.1 and \"0.1\""}
+{"1e-05":"a","case":"c019 1e-5 key"}
+{"0.0001":"a","case":"c020 0.0001 key"}
+{"1.2345679e+08":"a","case":"c021 123456789.0 key"}
+{"0.5":"a","case":"c022 .5 key"}
+{"1e+06":"a","case":"c023 1e6 key"}
+{"100000.5":"a","case":"c024 100000.5 key"}
+{"-1.5":"a","case":"c025 -1.5 key"}
+{"8080":"a","8080.5":"b","case":"c026 8080 and 8080.5"}
+{"53":"kube-system/coredns:53","8080":"default/web:80","case":"c027 port keys"}

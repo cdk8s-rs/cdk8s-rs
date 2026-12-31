@@ -1,0 +1,39 @@
+[package]
+name = "cdk8s-helm"
+description = "Helm charts in cdk8s-rs: renders vendored charts with the Helm binary, as typed objects"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["kubernetes", "helm", "cdk8s"]
+categories = ["development-tools"]
+publish.workspace = true
+
+[features]
+# `Kinds::kubernetes()` as the default kinds of a `HelmChart`. The final
+# binary must select one Kubernetes version feature on k8s-openapi itself.
+# This crate selects none: its tests get one from the dev-dependency below,
+# and building it alone without them (`cargo check`, `cargo doc`) needs one
+# from the environment, as k8s-openapi's build script says:
+# `K8S_OPENAPI_ENABLED_VERSION=1.37 cargo doc -p cdk8s-helm --features k8s-openapi`.
+k8s-openapi = ["cdk8s-core/k8s-openapi"]
+
+[dependencies]
+cdk8s-core = { workspace = true, features = ["include"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Kills Helm's whole process group on a timeout or an output over the cap,
+# and walks the chart without following links.
+rustix = { workspace = true, features = ["fs", "process", "std"] }
+
+[dev-dependencies]
+k8s-openapi = { workspace = true, features = ["latest"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-tokens
+data:
+  # The key itself is drawn at random: it must never be shown either.
+  {{ randAlphaNum 24 }}: issued

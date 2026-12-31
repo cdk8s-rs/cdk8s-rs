@@ -1,0 +1,4 @@
+apiVersion: v2
+name: web
+description: A web server, with an install hook, a test and a CRD, for the cdk8s-rs tutorial
+version: 1.0.0

@@ -1,0 +1,11 @@
+{{- if .Values.unknownHook }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-unknown
+  annotations:
+    # Computed, so that only the checks of the output can see it.
+    helm.sh/hook: {{ .Values.unknownEvent | quote }}
+data:
+  dropped: "true"
+{{- end }}

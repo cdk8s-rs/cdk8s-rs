@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/instance: cache
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: cache
+    app.kubernetes.io/part-of: shop
+    app.kubernetes.io/version: "8.1.3"
+    helm.sh/chart: cache-1.2.0
+  name: cache
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: cache
+      app.kubernetes.io/name: cache
+  template:
+    metadata:
+      annotations:
+        checksum/config: 5529d6a54efc3efd106780da0adddc23b29df2a4cf9340638eb256574eccbe60
+      labels:
+        app.kubernetes.io/instance: cache
+        app.kubernetes.io/name: cache
+    spec:
+      containers:
+      - command:
+        - valkey-server
+        - /etc/valkey/valkey.conf
+        image: docker.io/valkey/valkey:8.1.3@sha256:02588e93d45850b47f655a94142b802d0c159438d862e95a9d752bbae4e995b1
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          exec:
+            command:
+            - valkey-cli
+            - ping
+        name: valkey
+        ports:
+        - containerPort: 6379
+          name: valkey
+        readinessProbe:
+          tcpSocket:
+            port: valkey
+        resources:
+          limits:
+            memory: 320Mi
+          requests:
+            cpu: 50m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /etc/valkey
+          name: config
+        - mountPath: /data
+          name: data
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 999
+        runAsGroup: 999
+        runAsNonRoot: true
+        runAsUser: 999
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: cache
+      volumes:
+      - configMap:
+          name: cache
+        name: config
+      - emptyDir: {}
+        name: data

@@ -1,0 +1,5 @@
+deleteHook: true
+testHook: true
+mixedHook: true
+duplicateCrd: false
+extra: ""

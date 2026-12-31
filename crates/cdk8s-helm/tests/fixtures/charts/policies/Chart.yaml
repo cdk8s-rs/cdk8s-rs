@@ -1,0 +1,7 @@
+apiVersion: v2
+name: policies
+description: CRDs in crds/ (chart and subchart), a templated CRD, and hooks of every kind behind values.
+version: 0.1.0
+dependencies:
+  - name: sub
+    version: 0.1.0

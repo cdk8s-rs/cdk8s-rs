@@ -1,0 +1,4 @@
+apiVersion: v2
+name: hooks
+description: A known hook, and an unknown one that Helm drops (values.unknownHook), computed from the values so that the static checks cannot see it.
+version: 0.1.0

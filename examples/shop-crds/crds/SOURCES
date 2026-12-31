@@ -1,0 +1,5 @@
+# Provenance of the vendored CRDs: <file> <sha256 of the file> <source>.
+# tests/sources.rs checks every checksum. The Rust types in src/crds/ are
+# generated from these files (see examples/shop/README.md).
+cert-manager.io_certificates.yaml 60706d89b9c43aecbe9dd2ba75f390f3e30f9923fc08d1a88b241662346c2e6e document 4 of https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.crds.yaml (sha256 176cc64b25b0fe068bc2e5f474d29e0e2f11114d1cc9e313dd5e5035be48cf1c), Apache-2.0, after a 3-line provenance comment
+gateway.networking.k8s.io_httproutes.yaml a89d17ff5ed060fa0eac015524f9252bb291f616412c13ac8cb952ed9c25c5ad https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.6.3/config/crd/standard/gateway.networking.k8s.io_httproutes.yaml, unmodified, Apache-2.0

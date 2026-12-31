@@ -1,0 +1,4 @@
+apiVersion: v2
+name: local-time
+description: The current date and time formatted in the render's time zone, for the determinism check.
+version: 0.1.0

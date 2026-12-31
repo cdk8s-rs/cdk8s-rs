@@ -1,0 +1,32 @@
+cdk8s-core
+Copyright 2026 Joseph Ligier
+
+Third-party material distributed with this crate, which keeps its own
+copyright:
+
+Each item below is under the Apache License, Version 2.0, whose text is in the
+LICENSE file.
+
+1. Cilium 1.20.6
+   https://github.com/cilium/cilium (install/kubernetes/cilium)
+   Copyright Authors of Cilium
+
+   tests/fixtures/yaml-compat/renders.yaml holds the output of its Helm chart.
+   Changed: rendered by Helm 4.3.3 with the default values; the generated
+   certificates and keys are replaced by a placeholder.
+   renders.sigs-k8s-yaml.jsonl, beside it, is the same content as JSON.
+
+2. Grafana Helm chart 15.5.4, as included in kube-prometheus-stack 96.9.5
+   https://github.com/grafana-community/helm-charts (charts/grafana)
+   https://github.com/prometheus-community/helm-charts
+   Copyright The Helm Authors.
+
+   The same two files hold the Deployment of this chart.
+   Changed: rendered by Helm 4.3.3; the other objects are left out.
+
+3. yaml.v2 2.4.0
+   https://github.com/yaml/go-yaml (resolve.go)
+   Copyright 2011-2016 Canonical Ltd.
+
+   src/include/parse.rs follows its rules for plain scalars.
+   Changed: rewritten in Rust, without timestamps and explicit tags.

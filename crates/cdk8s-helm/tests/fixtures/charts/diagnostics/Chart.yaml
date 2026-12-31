@@ -1,0 +1,4 @@
+apiVersion: v2
+name: diagnostics
+description: Fails the render in each way cdk8s-helm classifies, as its values choose.
+version: 1.0.0

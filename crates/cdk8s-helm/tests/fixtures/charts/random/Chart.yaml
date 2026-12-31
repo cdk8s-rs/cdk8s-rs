@@ -1,0 +1,4 @@
+apiVersion: v2
+name: random
+description: A stable object, a password drawn at random, and a key drawn at random, for the determinism check.
+version: 0.1.0

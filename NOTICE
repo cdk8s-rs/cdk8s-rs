@@ -1,0 +1,7 @@
+cdk8s-rs
+Copyright 2026 Joseph Ligier
+
+This repository also contains third-party material, which keeps its own
+copyright. It is listed in the NOTICE file of the directory that holds it:
+crates/cdk8s-core, crates/cdk8s-crdgen, crates/cdk8s-helm and
+examples/shop-crds.

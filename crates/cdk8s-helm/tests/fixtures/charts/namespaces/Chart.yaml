@@ -1,0 +1,4 @@
+apiVersion: v2
+name: namespaces
+description: Objects in the release namespace, in another one, in none, and cluster-scoped.
+version: 0.1.0

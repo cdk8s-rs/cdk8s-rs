@@ -1,0 +1,5 @@
+password: secret
+settings: {}
+failWith: ""
+nilPointer: false
+badYaml: ""

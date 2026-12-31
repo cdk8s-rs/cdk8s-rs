@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: storefront
+    app.kubernetes.io/part-of: shop
+  name: storefront
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: storefront
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: storefront
+    spec:
+      containers:
+      - env:
+        - name: CATALOG_URL
+          value: http://catalog
+        image: ghcr.io/example/storefront:1.4.2@sha256:9c22fcfb86e9ed56073cbed7797819d336e264b018054fcf7920b8dbfd8be4c0
+        name: app
+        ports:
+        - containerPort: 8443
+          name: http
+        volumeMounts:
+        - mountPath: /etc/tls
+          name: tls
+          readOnly: true
+      volumes:
+      - name: tls
+        secret:
+          secretName: storefront-tls

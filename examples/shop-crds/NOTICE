@@ -1,0 +1,24 @@
+shop-crds
+Copyright 2026 Joseph Ligier
+
+Third-party material in this example, which keeps its own copyright:
+
+Both items are under the Apache License, Version 2.0, whose text is in the
+LICENSE file at the root of the repository. crds/SOURCES gives the exact
+origin and the checksum of each file.
+
+1. cert-manager 1.22.0
+   https://github.com/cert-manager/cert-manager
+   Copyright 2022 The cert-manager Authors.
+
+   crds/cert-manager.io_certificates.yaml
+   Changed: one document of the release file, after a provenance comment.
+
+2. Gateway API 1.6.3
+   https://github.com/kubernetes-sigs/gateway-api
+   Copyright 2020 The Kubernetes Authors
+
+   crds/gateway.networking.k8s.io_httproutes.yaml, unmodified.
+
+src/crds/ holds Rust types generated from these files, with their
+descriptions.

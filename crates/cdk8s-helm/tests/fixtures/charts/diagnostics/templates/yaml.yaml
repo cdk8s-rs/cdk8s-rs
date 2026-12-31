@@ -1,0 +1,7 @@
+{{- if .Values.badYaml }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bad
+data: {{ .Values.badYaml }}: [
+{{- end }}
