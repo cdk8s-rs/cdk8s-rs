@@ -1,0 +1,4 @@
+# The templates `cargo generate cdk8s-rs/cdk8s-rs` can expand. Without this
+# file, it would copy the whole repository.
+[template]
+sub_templates = ["templates/app"]

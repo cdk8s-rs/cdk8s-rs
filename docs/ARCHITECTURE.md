@@ -856,6 +856,9 @@ examples/
     src/                      generated, committed Rust code
     tests/drift.rs            fails when the committed code is stale
   tutorial/                   the programs of docs/tutorial, checked against the document
+templates/
+  app/                        the project `cargo generate` creates; not a member of the workspace
+  test.sh                     generates projects and checks them, with the published crates and with these
 scripts/
   gen-kinds.py                `Kinds::kubernetes()` from the pinned k8s-openapi
   check-boundaries.sh         the crate boundaries below, on the graph Cargo resolves (CI)
