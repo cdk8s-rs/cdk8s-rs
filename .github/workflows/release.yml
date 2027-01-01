@@ -1,0 +1,78 @@
+name: release
+
+# Publishes the crates to crates.io when a version tag is pushed. No token is
+# stored: crates.io trusts this repository, this file name and the `release`
+# environment (Trusted Publishing), and gives a token for 30 minutes.
+#
+# To release: raise the version in `Cargo.toml` through a pull request, push
+# the tag `v<version>` on the merged commit once its CI is green, then approve
+# the `publish` job. If it stops halfway, run it again: it skips the crates
+# that are already published.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Named, so that it runs with `pipefail`: a step stops if `cargo metadata` fails.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All the history, to compare with `main`.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.101.0
+      - name: The tag is the version of the crates
+        run: |
+          versions=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '[.packages[] | select(.publish == null) | .version] | unique | join(" ")')
+          echo "tag $GITHUB_REF_NAME, crates $versions"
+          test "$GITHUB_REF_NAME" = "v$versions"
+      - name: The commit is on main
+        run: git merge-base --is-ancestor HEAD origin/main
+      # Builds the archives as crates.io will receive them.
+      - run: cargo publish --workspace --locked --dry-run
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.101.0
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      # `--no-verify`: `verify` has built these archives. Building them again
+      # here would run the build scripts of the dependencies next to the token.
+      - name: Publish the crates that are not on crates.io yet
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          crates=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.publish == null) | .name')
+          exclude=()
+          for crate in $crates; do
+            if cargo info --quiet --registry crates-io "$crate@${GITHUB_REF_NAME#v}" > /dev/null 2>&1; then
+              echo "$crate is already published"
+              exclude+=(--exclude "$crate")
+            fi
+          done
+          cargo publish --workspace --locked --no-verify "${exclude[@]}"
