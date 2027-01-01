@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 392" width="1000" height="392" role="img" aria-labelledby="title desc">
+  <title id="title">How the cdk8s-rs crates fit together</title>
+  <desc id="desc">Kubernetes types from k8s-openapi and existing YAML manifests go straight to cdk8s-core. CRDs go through cdk8s-crdgen, which generates Rust types. A Helm chart goes through cdk8s-helm, which renders it. cdk8s-crdgen runs before your program is compiled; cdk8s-helm and cdk8s-core are part of it. cdk8s-core checks and orders the objects, and writes the manifests to dist.</desc>
+  <style>
+    text { font-family: Helvetica, Arial, sans-serif; fill: #1f2933; }
+    .t { font-size: 16px; font-weight: bold; text-anchor: middle; }
+    .s { font-size: 13px; fill: #52606d; text-anchor: middle; }
+    .l { font-size: 13px; fill: #52606d; }
+    .g { font-size: 14px; font-weight: bold; fill: #52606d; }
+    .in { fill: #f1f4f8; stroke: #9aa5b1; }
+    .crate { fill: #dbeafe; stroke: #2563eb; stroke-width: 2; }
+    .user { fill: #fef3c7; stroke: #d97706; }
+    .out { fill: #dcfce7; stroke: #16a34a; }
+    .zone { fill: #ffffff; stroke: #9aa5b1; stroke-dasharray: 6 4; }
+    .step { fill: #ffffff; stroke: #2563eb; }
+    .a { fill: none; stroke: #52606d; stroke-width: 2; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#52606d"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="390" rx="12" fill="#ffffff" stroke="#d2d6dc"/>
+  <text class="g" x="24" y="36">What you have</text>
+  <rect class="in" x="24" y="56" width="190" height="60" rx="8"/>
+  <text class="t" x="119" y="82">CRDs</text>
+  <text class="s" x="119" y="102">YAML files</text>
+  <rect class="in" x="24" y="136" width="190" height="60" rx="8"/>
+  <text class="t" x="119" y="162">Kubernetes types</text>
+  <text class="s" x="119" y="182">the k8s-openapi crate</text>
+  <rect class="in" x="24" y="216" width="190" height="60" rx="8"/>
+  <text class="t" x="119" y="242">Existing manifests</text>
+  <text class="s" x="119" y="262">YAML files</text>
+  <rect class="in" x="24" y="296" width="190" height="60" rx="8"/>
+  <text class="t" x="119" y="322">Helm chart</text>
+  <text class="s" x="119" y="342">a local directory</text>
+  <path class="user" stroke-linejoin="round" d="M546 20H746V372H274V280H546Z"/>
+  <rect class="crate" x="290" y="56" width="180" height="60" rx="8"/>
+  <text class="t" x="380" y="82">cdk8s-crdgen</text>
+  <text class="s" x="380" y="102">generates Rust types</text>
+  <rect class="crate" x="290" y="296" width="180" height="60" rx="8"/>
+  <text class="t" x="380" y="322">cdk8s-helm</text>
+  <text class="s" x="380" y="342">renders with Helm</text>
+  <text class="g" x="564" y="44">Your Rust program</text>
+  <rect class="crate" x="562" y="56" width="168" height="300" rx="8"/>
+  <text class="t" x="646" y="184">cdk8s-core</text>
+  <text class="s" x="646" y="204">your charts,</text>
+  <text class="s" x="646" y="222">checked, ordered</text>
+  <text class="s" x="646" y="240">and written</text>
+  <rect class="out" x="822" y="176" width="154" height="60" rx="8"/>
+  <text class="t" x="899" y="202">dist/*.yaml</text>
+  <text class="s" x="899" y="222">Kubernetes manifests</text>
+  <path class="a" d="M214 166L560 166"/>
+  <path class="a" d="M214 86L288 86"/>
+  <path class="a" d="M470 86L560 86"/>
+  <path class="a" d="M214 246L560 246"/>
+  <path class="a" d="M214 326L288 326"/>
+  <path class="a" d="M470 326L560 326"/>
+  <path class="a" d="M730 206L820 206"/>
+</svg>

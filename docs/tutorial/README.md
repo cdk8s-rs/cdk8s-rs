@@ -10,7 +10,9 @@ The tutorial is tested: each program lives in
 [`examples/tutorial/steps`](../../examples/tutorial/steps), and
 `cargo test -p tutorial` checks that the code and outputs below match what
 the current repository produces. The `<!-- check: … -->` comments in this
-file drive that test; keep them when editing.
+file drive that test; keep them when editing. The commands install the
+crates published on crates.io, which can be a little behind this page between
+two releases.
 
 The [summary](#summary) lists each concept and the steps that show it.
 
@@ -56,13 +58,14 @@ Requirements: a Rust toolchain with `cargo`, 1.89 or later; for steps 18 to 26, 
 
 ## 1. Create the project
 
-Create the project **next to** the `cdk8s-rs` repository:
+You do not need a copy of the `cdk8s-rs` repository. Create the project
+where you like:
 
 <!-- check: skip -->
 
 ```sh
-mkdir ../cdk8s-rs-demo && cd ../cdk8s-rs-demo
-cargo init --name demo
+cargo new demo
+cd demo
 cargo run          # prints "Hello, world!"
 ```
 
@@ -71,14 +74,13 @@ cargo run          # prints "Hello, world!"
 <!-- check: skip -->
 
 ```sh
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi
+cargo add cdk8s-core --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 cargo build
 ```
 
-- **`cdk8s-core`** comes from the local repository, because this tutorial
-  follows its current state. The `k8s-openapi` feature makes it accept every
-  `k8s-openapi` type.
+- **`cdk8s-core`** is the engine. Its `k8s-openapi` feature makes it accept
+  every `k8s-openapi` type.
 - **`k8s-openapi`** has one Rust type per standard Kubernetes object,
   generated from the official OpenAPI specification. It contains types only:
   no client and no network calls. `latest` selects the most recent API
@@ -826,15 +828,14 @@ spec:
                   type: string
 ```
 
-Generate:
+Install the generator, then run it:
 
 <!-- check: skip -->
 
 ```sh
-cargo run --manifest-path ../cdk8s-rs/Cargo.toml -p cdk8s-crdgen -- crds/team.yaml -o src/team.rs
+cargo install --locked cdk8s-crdgen
+cdk8s-crdgen crds/team.yaml -o src/team.rs
 ```
-
-Before `--`: options for cargo; after: options for the generator.
 
 | In the CRD | In `src/team.rs` |
 |---|---|
@@ -1081,17 +1082,15 @@ no longer produces are deleted from `dist/`, as in step 8.
 
 ## 17. Import existing YAML
 
-Importing YAML is the `include` feature of `cdk8s-core`. Add it, and copy
-the tutorial's manifests into the project:
+Importing YAML is the `include` feature of `cdk8s-core`. Add it:
 
 <!-- check: skip -->
 
 ```sh
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi,include
-mkdir manifests && cp ../cdk8s-rs/examples/tutorial/manifests/whoami.yaml manifests/
+cargo add cdk8s-core --features k8s-openapi,include
 ```
 
-`manifests/whoami.yaml`:
+Then create `manifests/whoami.yaml`:
 
 <!-- check: input manifests/whoami.yaml -->
 
@@ -1216,12 +1215,21 @@ imports its output as in step 17. It needs Helm **4.3.3** on `PATH`:
 <!-- check: skip -->
 
 ```sh
-cargo add --path ../cdk8s-rs/crates/cdk8s-helm --features k8s-openapi
+cargo add cdk8s-helm --features k8s-openapi
 cargo add serde_json
-cp -r ../cdk8s-rs/examples/tutorial/charts .
 ```
 
-The chart, `charts/web`:
+The chart of this tutorial is in the `cdk8s-rs` repository. Download it into
+`charts/`:
+
+<!-- check: skip -->
+
+```sh
+curl -L https://github.com/cdk8s-rs/cdk8s-rs/archive/refs/heads/main.tar.gz |
+  tar -xz --strip-components=3 cdk8s-rs-main/examples/tutorial/charts
+```
+
+It contains `charts/web`:
 
 <!-- check: skip -->
 
