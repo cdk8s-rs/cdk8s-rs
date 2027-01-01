@@ -13,13 +13,12 @@ not affiliated with that project. It is a prototype: the API can still change.
 
 ## Installation
 
-You need Rust 1.89 or later. The crate is not on crates.io yet, so use it from a clone of the repository:
+You need Rust 1.89 or later.
 
 ```bash
-git clone https://github.com/cdk8s-rs/cdk8s-rs
 cargo new hello
 cd hello
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi
+cargo add cdk8s-core --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 ```
 
@@ -193,7 +192,7 @@ No feature is enabled by default.
 With both features, `Kinds::kubernetes()` gives `Include` all the built-in kinds:
 
 ```bash
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi,include
+cargo add cdk8s-core --features k8s-openapi,include
 ```
 
 ```rust

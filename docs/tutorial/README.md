@@ -76,8 +76,9 @@ cargo add k8s-openapi@0.29 --features latest
 cargo build
 ```
 
-- **`cdk8s-core`** comes from the local repository; it is not published. The
-  `k8s-openapi` feature makes it accept every `k8s-openapi` type.
+- **`cdk8s-core`** comes from the local repository, because this tutorial
+  follows its current state. The `k8s-openapi` feature makes it accept every
+  `k8s-openapi` type.
 - **`k8s-openapi`** has one Rust type per standard Kubernetes object,
   generated from the official OpenAPI specification. It contains types only:
   no client and no network calls. `latest` selects the most recent API

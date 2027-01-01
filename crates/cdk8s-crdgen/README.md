@@ -15,11 +15,10 @@ not affiliated with that project. It is a prototype: the API can still change.
 
 ## Installation
 
-You need Rust 1.89 or later. The crate is not on crates.io yet, so install the tool from a clone of the repository:
+You need Rust 1.89 or later. Install the tool:
 
 ```bash
-git clone https://github.com/cdk8s-rs/cdk8s-rs
-cargo install --locked --path cdk8s-rs/crates/cdk8s-crdgen
+cargo install --locked cdk8s-crdgen
 ```
 
 The project that holds the generated code needs these dependencies:
@@ -27,7 +26,7 @@ The project that holds the generated code needs these dependencies:
 ```bash
 cargo new hello
 cd hello
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi
+cargo add cdk8s-core --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 cargo add serde --features derive
 ```

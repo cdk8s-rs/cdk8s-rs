@@ -21,14 +21,11 @@ Rendering needs no cluster and no network.
 
 ## Installation
 
-The crate is not on crates.io yet, so use it from a clone of the repository:
-
 ```bash
-git clone https://github.com/cdk8s-rs/cdk8s-rs
 cargo new hello
 cd hello
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi
-cargo add --path ../cdk8s-rs/crates/cdk8s-helm --features k8s-openapi
+cargo add cdk8s-core --features k8s-openapi
+cargo add cdk8s-helm --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 cargo add serde_json
 ```

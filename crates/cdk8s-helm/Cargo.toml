@@ -9,7 +9,6 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["kubernetes", "helm", "cdk8s"]
 categories = ["development-tools"]
-publish.workspace = true
 
 [features]
 # `Kinds::kubernetes()` as the default kinds of a `HelmChart`. The final

@@ -9,7 +9,6 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["kubernetes", "crd", "codegen", "cdk8s"]
 categories = ["command-line-utilities", "development-tools"]
-publish.workspace = true
 # This test builds a project against the workspace's core and `Cargo.lock`,
 # which the archive does not have.
 exclude = ["/tests/batch_compile.rs"]

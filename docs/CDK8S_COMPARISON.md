@@ -335,7 +335,7 @@ Each entry is one of:
 | Naming rule | It cannot be changed for a chart | Set names in your constructs, for instance from `Scope::name` |
 | Compile time | Types generated from large CRDs are slow to compile: 40 seconds and 1.6 GiB for all of Kyverno's, in our measurement | Keep generated types in their own crate, so that they are only built when they change |
 | Platforms | Tested on Linux, macOS and Windows, but the real Helm is only tested on Linux | Render Helm charts on Linux |
-| Maturity | A prototype. The crates are not on crates.io, and the API can change | cdk8s, whose packages are published |
+| Maturity | A prototype. Its first version on crates.io is being prepared, and the API can change | cdk8s, whose packages are published |
 
 ### Moving an existing cdk8s project
 
