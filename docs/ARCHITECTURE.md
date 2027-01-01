@@ -61,29 +61,7 @@ common denominator: no sum types, no generics, no ownership semantics.
 
 ## 1. Architecture overview
 
-```
-        user crates (e.g. examples/shop + examples/shop-crds)
- ┌──────────────────────────────────────────────────────────────┐
- │  fn main() { app().synth() }                                  │
- │                                                              │
- │  WebService (impl Construct)    shop-crds (generated crate)   │
- │        │                              │                       │
- └────────┼──────────────────────────────┼───────────────────────┘
-          │ uses                          │ impl Resource + Validate
- ┌────────▼──────────────────────────────▼───────────────────────┐
- │ cdk8s-core                                                    │
- │  Resource / Validate traits   ← blanket impl for k8s-openapi  │
- │  App ─ Chart ─ Scope ─ Construct                              │
- │  typed entries (dyn ErasedResource) + ObjectRef<R> handles    │
- │  synth: validate → JSON → patches → metadata → transforms     │
- │         → metadata checks → sort → YAML                       │
- └───────────────────────────────────────────────────────────────┘
-          ▲ generates code against
- ┌────────┴──────────────┐        ┌───────────────────────────┐
- │ cdk8s-crdgen (lib+CLI)│ reads  │ vendored CRD YAML         │
- │  CRD → IR → Rust      │◄───────│ crds/cert-manager…yaml    │
- └───────────────────────┘        └───────────────────────────┘
-```
+![cdk8s-crdgen generates types into your project, which uses cdk8s-core directly and through cdk8s-helm; the synthesis of cdk8s-core writes the YAML files of dist](images/architecture.svg)
 
 ### Synthesis pipeline
 
@@ -1189,7 +1167,7 @@ charts that share a namespace, names them with `scope.name()`
 # 1. Vendor the CRD at a pinned version, in the crate that holds the generated code
 curl -L -o my-crds/crds/cert-manager.io_certificates.yaml https://…/v1.22.0/…
 # 2. Generate and commit
-cargo run -p cdk8s-crdgen -- my-crds/crds/cert-manager.io_certificates.yaml -o my-crds/src/cert_manager.rs
+cdk8s-crdgen my-crds/crds/cert-manager.io_certificates.yaml -o my-crds/src/cert_manager.rs
 ```
 
 The generated code is **committed** (like cdk8s's `imports/`). It shows up in
@@ -1204,8 +1182,8 @@ from a `build.rs` by users who prefer not to commit generated code.
 ### Batches
 
 ```bash
-cargo run -p cdk8s-crdgen -- my-crds/crds/*.yaml --out-dir my-crds/src/crds --registry          # write
-cargo run -p cdk8s-crdgen -- my-crds/crds/*.yaml --out-dir my-crds/src/crds --registry --check  # in CI
+cdk8s-crdgen my-crds/crds/*.yaml --out-dir my-crds/src/crds --registry          # write
+cdk8s-crdgen my-crds/crds/*.yaml --out-dir my-crds/src/crds --registry --check  # in CI
 ```
 
 A project that vendors many CRDs (an operator's, Flux's) generates them as a

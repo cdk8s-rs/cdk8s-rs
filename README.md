@@ -90,12 +90,7 @@ types generated from a CRD, existing YAML and Helm charts.
 
 All the objects end up in the charts of `cdk8s-core`, whatever they come from:
 
-```text
-Kubernetes types (k8s-openapi) ─────────────┐
-CRD YAML ───> cdk8s-crdgen ───> Rust types ─┤
-existing YAML ──────────────────────────────┼──> cdk8s-core ───> dist/*.yaml
-Helm chart ─> cdk8s-helm ───────────────────┘
-```
+![CRDs go through cdk8s-crdgen and Helm charts through cdk8s-helm; Kubernetes types and existing manifests go straight to cdk8s-core, which writes the YAML files of dist](docs/images/overview.svg)
 
 `cdk8s-core` depends on neither of the other two. `cdk8s-helm` is built on it. `cdk8s-crdgen` runs before your program is
 compiled, and its output uses `cdk8s-core`.
