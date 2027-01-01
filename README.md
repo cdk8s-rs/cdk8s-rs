@@ -61,6 +61,30 @@ metadata:
 
 You need Rust 1.89 or later. Helm is only needed to render Helm charts.
 
+### With the template (recommended)
+
+[cargo-generate](https://github.com/cargo-generate/cargo-generate) creates a small project that works: a web service made
+of a Deployment, a ServiceAccount and a Service, with a test and a README that says what to do next.
+
+```bash
+cargo install --locked cargo-generate
+cargo generate cdk8s-rs/cdk8s-rs templates/app
+```
+
+The first command takes a few minutes, and needs a more recent Rust than cdk8s-rs: 1.98 for cargo-generate 0.26.1. With
+an older one, or to save time, take the program from its
+[releases](https://github.com/cargo-generate/cargo-generate/releases).
+
+The second asks for the name of the project and for a namespace. Then, in the new directory:
+
+```bash
+cargo run     # writes dist/<name>.yaml
+```
+
+The project is yours, under the [0BSD license](templates/app/LICENSE), and needs nothing from this repository.
+
+### By hand
+
 ```bash
 cargo new hello
 cd hello
@@ -77,7 +101,9 @@ cargo run
 `k8s-openapi` provides the Kubernetes types. Its version must be 0.29, the one `cdk8s-core` uses. `latest` selects the
 types of Kubernetes 1.37; `v1_33` to `v1_37` select a given version. The types change a little from one to another.
 
-The [tutorial](docs/tutorial/README.md) goes on from here, step by step: references between objects, reusable constructs,
+### Next
+
+The [tutorial](docs/tutorial/README.md) goes further, step by step: references between objects, reusable constructs,
 types generated from a CRD, existing YAML and Helm charts.
 
 ## The crates
@@ -134,4 +160,5 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md): please do not desc
 
 ## License
 
-[Apache License 2.0](LICENSE). The third-party material in this repository is listed in [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE). The third-party material in this repository is listed in [NOTICE](NOTICE). The files that
+the template copies into your project are under the [0BSD license](templates/app/LICENSE).

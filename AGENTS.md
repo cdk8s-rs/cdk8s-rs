@@ -37,6 +37,9 @@ documented decision, stop and report the conflict; do not pick one.
 - `cdk8s-core`, `cdk8s-helm` and `cdk8s-crdgen` can be published: do not put
   `publish.workspace = true` back in their `Cargo.toml`. The examples must stay
   unpublishable: they inherit `publish = false` from the workspace.
+- `templates/app` depends on the crates of crates.io, because its users have
+  no others. Its versions change after a publication, in a step of its own,
+  never with the version of the workspace (`templates/README.md`).
 - Never weaken an existing guarantee, test or check silently. Any change to
   a public API, a documented guarantee, a dependency or the CI is listed
   explicitly in the final report, with its reason.
@@ -73,10 +76,12 @@ cargo package --locked -p cdk8s-core
 cargo package --locked -p cdk8s-helm --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
 cargo package --locked -p cdk8s-crdgen --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
 examples/tutorial/follow.sh
+templates/test.sh
 ```
 
 `cargo package` refuses uncommitted changes: before a commit, run it on a
-copy. `follow.sh` needs the network. All of them run with the Rust version of
+copy. `follow.sh` and `templates/test.sh` need the network, and the latter
+needs cargo-generate 0.26.1. All of them run with the Rust version of
 the CI's `check` job. The minimum version, `rust-version` in `Cargo.toml`, has
 its own commands:
 
@@ -86,11 +91,12 @@ cargo +1.89.0 check --locked -p cdk8s-helm
 cargo +1.89.0 check --locked -p cdk8s-crdgen
 cargo +1.89.0 test --locked --workspace
 cargo +1.89.0 test --locked -p cdk8s-core --features include
+RUSTUP_TOOLCHAIN=1.89.0 templates/test.sh --no-lint
 ```
 
-The CI also runs the first `clippy` command and the first `test` command on
-macOS and Windows. A report says which platforms were really run: a
-cross-compilation or Wine is not a run on Windows.
+The CI also runs the first `clippy` command, the first `test` command and
+`templates/test.sh` on macOS and Windows. A report says which platforms were
+really run: a cross-compilation or Wine is not a run on Windows.
 
 - The step that creates a crate adds its commands here and to the CI. They
   cover each feature set the crate supports, with `-p`, because the workspace

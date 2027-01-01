@@ -56,6 +56,7 @@ Then, depending on what you changed:
 | `cdk8s-helm` | `CDK8S_HELM=/path/to/helm cargo test --locked -p cdk8s-helm -- --include-ignored` |
 | The tutorial (Helm in the `PATH`) | `cargo test --locked -p tutorial -- --include-ignored` |
 | `examples/shop` (Helm in the `PATH`) | `cargo test --locked -p shop -- --include-ignored` |
+| `templates/` (with [cargo-generate](https://github.com/cargo-generate/cargo-generate)) | `templates/test.sh` |
 | Dependencies between crates | `scripts/check-boundaries.sh` |
 | Anything that may need a recent Rust | `cargo +1.89.0 test --locked --workspace` |
 
