@@ -11,8 +11,9 @@ implementation, not affiliated with the cdk8s project or endorsed by it.** It is
 no Node.js, npm or jsii, and it is not compatible with cdk8s code. [The comparison](docs/CDK8S_COMPARISON.md) says what
 each project does better.
 
-> **Status: prototype.** It works and it is tested, but the API can still change. The first version on crates.io,
-> 0.1.0, is being prepared.
+> **Status: prototype.** It works and it is tested, but the API can still change. The three crates are on crates.io:
+> [`cdk8s-core`](https://crates.io/crates/cdk8s-core), [`cdk8s-helm`](https://crates.io/crates/cdk8s-helm) and
+> [`cdk8s-crdgen`](https://crates.io/crates/cdk8s-crdgen).
 
 ## A first program
 
@@ -66,9 +67,6 @@ cd hello
 cargo add cdk8s-core --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 ```
-
-If Cargo does not find `cdk8s-core`, version 0.1.0 is not published yet. Clone this repository next to your project, and
-replace `cdk8s-core` with `--path ../cdk8s-rs/crates/cdk8s-core` in the command.
 
 Put the program above in `src/main.rs`, then run it:
 
