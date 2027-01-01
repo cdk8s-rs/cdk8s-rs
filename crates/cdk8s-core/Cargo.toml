@@ -9,7 +9,6 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["kubernetes", "cdk8s", "yaml", "manifests"]
 categories = ["development-tools"]
-publish.workspace = true
 
 # `Include` and `Kinds`, which the documentation of `cdk8s-helm` links to, and
 # `Kinds::kubernetes()`. k8s-openapi needs a Kubernetes version, which

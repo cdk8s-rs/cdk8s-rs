@@ -33,8 +33,10 @@ documented decision, stop and report the conflict; do not pick one.
   `cdk8s-crdgen` is its own step. It goes there only if users without Flux
   would use it, and its tests in that crate use no GitOps vocabulary.
 - Each crate under `crates/` keeps its tests, fixtures and own documentation
-  (README, rustdoc) in its directory, and reads no file outside it. Keep `publish = false` and
-  local path dependencies until a publication is requested.
+  (README, rustdoc) in its directory, and reads no file outside it.
+- `cdk8s-core`, `cdk8s-helm` and `cdk8s-crdgen` can be published: do not put
+  `publish.workspace = true` back in their `Cargo.toml`. The examples must stay
+  unpublishable: they inherit `publish = false` from the workspace.
 - Never weaken an existing guarantee, test or check silently. Any change to
   a public API, a documented guarantee, a dependency or the CI is listed
   explicitly in the final report, with its reason.

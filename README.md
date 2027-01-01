@@ -11,8 +11,8 @@ implementation, not affiliated with the cdk8s project or endorsed by it.** It is
 no Node.js, npm or jsii, and it is not compatible with cdk8s code. [The comparison](docs/CDK8S_COMPARISON.md) says what
 each project does better.
 
-> **Status: prototype.** It works and it is tested, but the API can still change, and the crates are not on crates.io
-> yet: for now, use them from a clone of this repository, as below.
+> **Status: prototype.** It works and it is tested, but the API can still change. The first version on crates.io,
+> 0.1.0, is being prepared.
 
 ## A first program
 
@@ -58,15 +58,17 @@ metadata:
 
 ## Getting started
 
-You need Rust 1.89 or later, and Git. Helm is only needed to render Helm charts.
+You need Rust 1.89 or later. Helm is only needed to render Helm charts.
 
 ```bash
-git clone https://github.com/cdk8s-rs/cdk8s-rs
 cargo new hello
 cd hello
-cargo add --path ../cdk8s-rs/crates/cdk8s-core --features k8s-openapi
+cargo add cdk8s-core --features k8s-openapi
 cargo add k8s-openapi@0.29 --features latest
 ```
+
+If Cargo does not find `cdk8s-core`, version 0.1.0 is not published yet. Clone this repository next to your project, and
+replace `cdk8s-core` with `--path ../cdk8s-rs/crates/cdk8s-core` in the command.
 
 Put the program above in `src/main.rs`, then run it:
 
@@ -104,7 +106,8 @@ compiled, and its output uses `cdk8s-core`.
 
 [`examples/shop`](examples/shop/README.md) is a small online shop that uses the three crates: its own constructs, types
 generated from the CRDs of cert-manager and the Gateway API, a local Helm chart, imported YAML, a rule that pins every
-image, and a custom file layout. It needs Helm 4.3.3 in the `PATH`:
+image, and a custom file layout. It needs a clone of this repository, here next to your project, and Helm 4.3.3 in the
+`PATH`:
 
 ```bash
 cd ../cdk8s-rs/examples/shop

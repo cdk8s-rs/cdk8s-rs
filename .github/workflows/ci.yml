@@ -66,8 +66,10 @@ jobs:
       # yet are reported as skipped.
       - run: scripts/check-boundaries.sh
       # The archives for crates.io: each has the files it needs to build, and
-      # its internal dependency has a version. Their tests are not run. The
-      # core is not on crates.io yet: the other two get the workspace's.
+      # its internal dependency has a version. Their tests are not run.
+      # A packaged crate has no path to the core: Cargo looks for it on
+      # crates.io. The patch gives the other two the core of this commit
+      # instead, so that the check never depends on what is published.
       - run: cargo package --locked -p cdk8s-core
       - run: cargo package --locked -p cdk8s-helm --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'
       - run: cargo package --locked -p cdk8s-crdgen --config 'patch.crates-io.cdk8s-core.path="crates/cdk8s-core"'

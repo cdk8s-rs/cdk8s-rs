@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-cdk8s-rs is a prototype (`0.x`), and no version is published on crates.io yet. Only the latest state of the `main`
-branch gets security fixes.
+cdk8s-rs is a prototype (`0.x`), and its first version on crates.io is being prepared. Only the latest state of the
+`main` branch gets security fixes.
 
 ## Reporting a vulnerability
 
