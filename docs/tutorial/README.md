@@ -1298,7 +1298,7 @@ Output:
 ERROR: synthesis failed with 3 problem(s):
   - shop/web: document 5 (line 71, from web/templates/tests/test-connection.yaml): Pod web-test is a Helm hook (test); Hooks::Reject refuses every hook
   - shop/web: document 6 (line 87, from web/templates/migrate-job.yaml): Job web-migrate is a Helm hook (pre-install, pre-upgrade); Hooks::Reject refuses every hook
-  - shop/web: import: 2 document(s) of Helm's output refused; nothing is imported
+  - shop/web: import: 2 document(s) of Helm's output refused; nothing is imported. To leave out the tests of the chart and keep the other refused hooks as ordinary objects, call both omit_tests() and hooks(Hooks::KeepInstallUpgrade); to leave out every hook, call hooks(Hooks::Omit)
 ```
 
 The render worked, but the import is refused, and nothing is written.

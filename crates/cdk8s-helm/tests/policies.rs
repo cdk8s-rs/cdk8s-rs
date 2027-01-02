@@ -145,6 +145,53 @@ fn real_helm_reject_refuses_every_hook_and_imports_nothing() {
     }
 }
 
+/// The advice, followed with the real Helm: each alternative imports the
+/// chart. It always has an install and an upgrade hook.
+#[test]
+#[ignore = "needs CDK8S_HELM"]
+fn real_helm_following_the_advice_imports_the_chart() {
+    const KEEP: &str = "hooks(Hooks::KeepInstallUpgrade)";
+    const BOTH: &str = "both omit_tests() and hooks(Hooks::KeepInstallUpgrade)";
+    const OMIT: &str = "hooks(Hooks::Omit)";
+    let helm = real_helm();
+    for (hooks, others, alternatives) in [
+        (Hooks::Reject, &[][..], &[KEEP, OMIT][..]),
+        (Hooks::Reject, &["testHook"], &[BOTH, OMIT]),
+        (Hooks::Reject, &["deleteHook"], &[OMIT]),
+        (Hooks::Reject, &["mixedHook"], &[OMIT]),
+        (Hooks::Reject, &["testHook", "deleteHook", "mixedHook"], &[OMIT]),
+        (Hooks::KeepInstallUpgrade, &["testHook"], &["omit_tests()"]),
+        (Hooks::KeepInstallUpgrade, &["testHook", "deleteHook"], &[OMIT]),
+    ] {
+        let mut values = install_upgrade_only();
+        for hook in others {
+            values[*hook] = true.into();
+        }
+        let chart = || HelmChart::new(&helm, policies(), "prod", values.clone()).kinds(kinds()).hooks(hooks);
+        let (_, result, _) = build(chart());
+        let problems = result.unwrap_err();
+        let (_, advice) = problems.last().unwrap().split_once("nothing is imported. ").unwrap();
+        let calls: Vec<&str> = advice.split("; ").map(|a| a.split_once(", call ").unwrap().1).collect();
+        assert_eq!(calls, alternatives, "{hooks:?} {others:?}");
+        for call in calls {
+            let chart = match call {
+                "omit_tests()" => chart().omit_tests(),
+                KEEP => chart().hooks(Hooks::KeepInstallUpgrade),
+                BOTH => chart().omit_tests().hooks(Hooks::KeepInstallUpgrade),
+                OMIT => chart().hooks(Hooks::Omit),
+                other => panic!("{other}"),
+            };
+            let (rendered, result, _) = build(chart);
+            assert!(rendered.error().is_none(), "{others:?}, {call}: {:?}", rendered.error());
+            let mut expected = set(&[CRDS.as_slice(), ORDINARY.as_slice()].concat());
+            if call != OMIT {
+                expected.extend(set(&["web-install", "web-upgrade"]));
+            }
+            assert_eq!(result.unwrap(), expected, "{others:?}, {call}");
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs CDK8S_HELM"]
 fn real_helm_keep_install_upgrade_keeps_those_hooks_as_ordinary_objects() {
@@ -670,6 +717,39 @@ fn refusals_omissions_and_collisions_never_show_contents() {
         assert!(rendered.objects().is_empty());
         assert_safe(&rendered, &result);
     }
+}
+
+/// The advice is made of fixed sentences, whatever the chart writes in its
+/// hooks; a refusal that is not a choice gets none.
+#[test]
+fn the_advice_for_refused_hooks_shows_nothing_of_the_chart() {
+    let chart = chart_dir();
+    let doc = |file: &str, hook: &str| {
+        format!(
+            "---\n# Source: app/{file}\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: h\n  annotations:\n    \
+             helm.sh/hook: \"{hook}\"\n    helm.sh/hook-weight: MANIFEST-MARKER\n    note: omit_tests() MANIFEST-MARKER\n\
+             data:\n  secret: MANIFEST-MARKER\n"
+        )
+    };
+    let last = |output: &str| {
+        let fake = fake(output);
+        let values = json!({"password": "VALUES-MARKER"});
+        let (rendered, result, _) = build(HelmChart::new(&fake.helm, &chart.0, "prod", values).kinds(kinds()));
+        assert_eq!(rendered.error().unwrap().kind(), ErrorKind::RefusedObjects);
+        assert_safe(&rendered, &result);
+        let problem = result.unwrap_err().pop().unwrap();
+        // The error alone says it too.
+        assert_eq!(problem, format!("app/web: {}", rendered.error().unwrap()));
+        problem
+    };
+    let refused = |n: usize| format!("app/web: import: {n} document(s) of Helm's output refused; nothing is imported");
+    assert_eq!(
+        last(&format!("{}{}", doc("templates/a.yaml", "test"), doc("templates/b.yaml", "MANIFEST-MARKER"))),
+        format!("{}. To leave out the tests of the chart, call omit_tests()", refused(2))
+    );
+    // Not choices: an unknown event, and an object of crds/.
+    assert_eq!(last(&doc("templates/a.yaml", "MANIFEST-MARKER")), refused(1));
+    assert_eq!(last(&doc("crds/a.yaml", "test")), refused(1));
 }
 
 /// B1: a document that cannot be registered (a name with a `/`, which Helm
