@@ -1,0 +1,3 @@
+# `cargo run` checks the files that it wrote, byte for byte: Git must not
+# convert their line endings.
+dist/** -text

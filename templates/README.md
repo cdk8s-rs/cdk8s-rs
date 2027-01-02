@@ -27,11 +27,18 @@ This page is for those who maintain it. The [README of the repository](../README
 templates/test.sh
 ```
 
-It generates projects from your working tree into a temporary directory, and checks them twice: with the crates of
-crates.io, as the user gets them, then with the crates of this repository, to find what would break the template before a
-release. `templates/test.sh published` or `repository` runs only one. The CI runs it on Linux, macOS and Windows, with
-the oldest Rust supported too, and every week: the projects have no `Cargo.lock`, so a new version of a dependency can
-break them without a change here.
+It generates projects from your working tree into a temporary directory, and checks them in three parts:
+
+- `published`: with the crates of crates.io, as the user gets them;
+- `repository`: with the crates of this repository, to find what would break the template before a release;
+- `kubernetes`: with each version of Kubernetes that `app/Cargo.toml.liquid` announces.
+
+`templates/test.sh published` runs only one. The first two also follow several people who share the project with Git:
+clones, branches and merges, with the commands that the README of the project gives.
+
+The CI runs these two on Linux, macOS and Windows, and with the oldest Rust supported. It runs `kubernetes` on Linux
+only. All of them run every week too: the projects have no `Cargo.lock`, so a new version of a dependency can break them
+without a change here.
 
 To look at the result:
 
@@ -44,7 +51,7 @@ cargo generate --path . templates/app --name my-app --destination /tmp
 The template depends on published crates. So update it **after** the publication, never before:
 
 1. In `app/Cargo.toml.liquid`, set the version of `cdk8s-core`, and if they changed, the version of `k8s-openapi`, the
-   versions of Kubernetes in the comment, and `rust-version`.
+   list `# Kubernetes versions:`, and `rust-version`.
 2. Adapt the code if the new version needs it, and run `templates/test.sh`.
 
 For a patch release, nothing needs to change. Between a new minor version in the workspace and its publication, `test.sh`

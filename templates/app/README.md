@@ -56,11 +56,28 @@ kubectl -n {{namespace}} port-forward svc/{{chart_name}}-web 8080:80
 **Go further.** The [tutorial](https://github.com/cdk8s-rs/cdk8s-rs/blob/main/docs/tutorial/README.md) continues with
 types generated from a CRD, existing YAML and Helm charts.
 
+## With Git
+
+Commit `dist/` and `Cargo.lock`: a review then shows what changes in the cluster. If you prefer not to commit `dist/`,
+add it to `.gitignore`.
+
+**After a merge or a rebase**, write `dist/` again, even without a conflict: Git cannot know what the program would
+write. Resolve the conflicts of the other files, leave those of `dist/`, and run:
+
+```bash
+rm -r dist
+cargo run
+git add dist/
+```
+
+Then finish the merge, or commit. Keep your own files out of `dist/`: these commands delete them.
+
+**In your CI**, this fails when `dist/` is not up to date:
+`cargo run --locked && test -z "$(git status --porcelain dist/)"`. Run it on your main branch too: two branches can be
+correct, and their merge wrong.
+
 ## Good to know
 
-- Commit `dist/` and `Cargo.lock`: a review then shows what changes in the cluster. In your CI, this fails when `dist/`
-  is not up to date: `cargo run --locked && test -z "$(git status --porcelain dist/)"`. If you prefer not to commit
-  `dist/`, add it to `.gitignore`.
 - Never put a secret in the program: it would be readable in `dist/`. Refer to a Secret that exists in the cluster.
 - `Cargo.toml` selects the version of Kubernetes, and says which versions go together.
 
