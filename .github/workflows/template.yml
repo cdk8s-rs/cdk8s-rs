@@ -34,7 +34,7 @@ jobs:
             rust: 1.101.0
             target: x86_64-unknown-linux-gnu
             sha256: 9767c05c71d9e651180af4c7fca3720a5ed2079b720e20ec0d8f566a68944d73
-            options: published repository
+            options: render published repository
           # Each version compiles the types of Kubernetes again: on one system.
           - name: kubernetes
             os: ubuntu-latest
@@ -42,6 +42,14 @@ jobs:
             target: x86_64-unknown-linux-gnu
             sha256: 9767c05c71d9e651180af4c7fca3720a5ed2079b720e20ec0d8f566a68944d73
             options: kubernetes
+          # The oldest cargo-generate that templates/app/cargo-generate.toml accepts.
+          - name: oldest
+            os: ubuntu-latest
+            rust: 1.101.0
+            target: x86_64-unknown-linux-gnu
+            generator: 0.23.0
+            sha256: 44328e5a50f0f13e168189efcd615b7567d1b1145a247a3f5952694125a6a887
+            options: render
           # The oldest Rust the template promises.
           - name: msrv
             os: ubuntu-latest
@@ -54,13 +62,13 @@ jobs:
             rust: 1.101.0
             target: aarch64-apple-darwin
             sha256: 9bf357ae5014762b9901dabd159256ce0a5f9a1164baafa4a61b7975b5d6e879
-            options: published repository
+            options: render published repository
           - name: windows
             os: windows-latest
             rust: 1.101.0
             target: x86_64-pc-windows-msvc
             sha256: a0b3ecf69fe6da400d0a0e59519f78ee3236a72bc96f3d7079e07ed7d47f1166
-            options: published repository
+            options: render published repository
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,13 +79,14 @@ jobs:
           components: clippy, rustfmt
       # The program of the release, pinned by checksum. It needs a more recent
       # Rust than the template to compile.
-      - name: Install cargo-generate 0.26.1
+      - name: Install cargo-generate ${{ matrix.generator || '0.26.1' }}
         env:
+          VERSION: ${{ matrix.generator || '0.26.1' }}
           TARGET: ${{ matrix.target }}
           SHA256: ${{ matrix.sha256 }}
         run: |
           mkdir cargo-generate-bin && cd cargo-generate-bin
-          curl -fsSLo archive.tar.gz "https://github.com/cargo-generate/cargo-generate/releases/download/v0.26.1/cargo-generate-v0.26.1-$TARGET.tar.gz"
+          curl -fsSLo archive.tar.gz "https://github.com/cargo-generate/cargo-generate/releases/download/v$VERSION/cargo-generate-v$VERSION-$TARGET.tar.gz"
           if command -v sha256sum >/dev/null; then sum="sha256sum"; else sum="shasum -a 256"; fi
           echo "$SHA256  archive.tar.gz" | $sum -c -
           tar -xzf archive.tar.gz
@@ -88,4 +97,7 @@ jobs:
           if command -v cygpath >/dev/null; then directory=$(cygpath -w "$directory"); fi
           echo "$directory" >> "$GITHUB_PATH"
       - run: cargo generate --version
+      # The linker of Windows accepts 260 characters, and a name can have 63.
+      - if: runner.os == 'Windows'
+        run: mkdir /c/t && echo "TMPDIR=C:/t" >> "$GITHUB_ENV"
       - run: templates/test.sh ${{ matrix.options }}

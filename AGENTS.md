@@ -81,9 +81,9 @@ templates/test.sh
 
 `cargo package` refuses uncommitted changes: before a commit, run it on a
 copy. `follow.sh` and `templates/test.sh` need the network, and the latter
-needs cargo-generate 0.26.1. All of them run with the Rust version of
-the CI's `check` job. The minimum version, `rust-version` in `Cargo.toml`, has
-its own commands:
+needs cargo-generate 0.26.1, and Python 3 on Linux and macOS. All of them run
+with the Rust version of the CI's `check` job. The minimum version,
+`rust-version` in `Cargo.toml`, has its own commands:
 
 ```bash
 cargo +1.89.0 check --locked -p cdk8s-core

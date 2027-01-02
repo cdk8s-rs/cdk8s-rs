@@ -13,11 +13,14 @@ This page is for those who maintain it. The [README of the repository](../README
 | File | Role |
 |---|---|
 | `../cargo-generate.toml` | Selects `app/` when the command does not |
-| `app/cargo-generate.toml`, `app/names.rhai` | The questions, and the names: which ones are refused, and the one of the chart. They are not copied |
+| `app/cargo-generate.toml` | What is copied, and the scripts below. It is not copied |
+| `app/name.rhai` | Asks for the name of the project and checks it, before cargo-generate creates the directory. It is not copied |
+| `app/keep_name.rhai` | Keeps this name if something replaces it later, and says so. cargo-generate 0.23 already ignores the other name, without a message. It is not copied |
+| `app/LICENSE` | The license of the files that are copied. It is not copied |
 | `app/Cargo.toml.liquid` | Copied as `Cargo.toml`. Under this name, Cargo would read it in the projects that depend on this repository with Git, and complain about the name of the package |
-| The rest of `app/` | Copied, with `{{project-name}}`, `{{chart_name}}` and `{{namespace}}` replaced |
+| The rest of `app/` | Copied. Only `{{project-name}}` is replaced, by the name or its kebab case |
 | `expected/my-app.yaml` | What the project `my-app` writes |
-| `test.sh` | The tests |
+| `test.sh` | The tests. `terminal.py` answers the question for them |
 
 `app/` follows the default style of rustfmt, not the one of this repository: it is formatted in the user's project.
 
@@ -27,20 +30,36 @@ This page is for those who maintain it. The [README of the repository](../README
 templates/test.sh
 ```
 
-It generates projects from your working tree into a temporary directory, and checks them in three parts:
+It generates projects from your working tree into a temporary directory, and checks them in four parts:
 
+- `render`: the question, the names and the files, without compiling;
 - `published`: with the crates of crates.io, as the user gets them;
 - `repository`: with the crates of this repository, to find what would break the template before a release;
 - `kubernetes`: with each version of Kubernetes that `app/Cargo.toml.liquid` announces.
 
-`templates/test.sh published` runs only one. The first two also follow several people who share the project with Git:
+`templates/test.sh render` runs only one. `published` and `repository` also follow several people who share the project with Git:
 clones, branches and merges, with the commands that the README of the project gives.
 
-The CI runs these two on Linux, macOS and Windows, and with the oldest Rust supported. It runs `kubernetes` on Linux
-only. All of them run every week too: the projects have no `Cargo.lock`, so a new version of a dependency can break them
+The CI runs the first three on Linux, macOS and Windows, `published` and `repository` with the oldest Rust supported, and
+`render` with the oldest cargo-generate supported. It runs `kubernetes` on Linux only. All of them run every week too: the projects have no `Cargo.lock`, so a new version of a dependency can break them
 without a change here.
 
-To look at the result:
+On Windows, set `TMPDIR` to a short directory, such as `C:/t`, for the longest names.
+
+### By hand, on Windows
+
+Python has no terminal for Windows, so `test.sh` does not answer the question there. When `app/name.rhai` changes, do it
+once in PowerShell and once in Git Bash, from an empty directory, with the branch to test:
+
+```bash
+cargo generate --git https://github.com/cdk8s-rs/cdk8s-rs --branch <branch> templates/app
+```
+
+1. Answer `2048`, then `con`: the question comes back with the reason. Press Ctrl-C: the directory is still empty.
+2. Run the command again and answer `my-app`: the project is there, without another question.
+3. In `my-app`, run `cargo run`, commit, and run it again: `git status` shows nothing.
+
+### To look at the result
 
 ```bash
 cargo generate --path . templates/app --name my-app --destination /tmp
@@ -62,5 +81,5 @@ published crates, put it in `expected/repository.yaml` until the release, and ex
 
 ## License
 
-The files that a project receives are under the [0BSD license](app/LICENSE). The others (`cargo-generate.toml`,
-`names.rhai`, `test.sh`, this page) are under the license of the repository.
+The files that a project receives are under the [0BSD license](app/LICENSE), which its README links to. The others
+(`cargo-generate.toml`, the scripts, the tests, this page) are under the license of the repository.

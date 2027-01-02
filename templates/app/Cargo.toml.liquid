@@ -4,12 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 publish = false
-{% case project-name %}{% when "build", "deps", "examples", "incremental" %}
-# Cargo refuses a program named `{{project-name}}`: its build directory uses this name.
-[[bin]]
-name = "{{project-name}}-manifests"
-path = "src/main.rs"
-{% endcase %}
+
 [dependencies]
 cdk8s-core = { version = "0.1.0", features = ["k8s-openapi"] }
 # The Kubernetes types. Keep the version that cdk8s-core uses: update the two
