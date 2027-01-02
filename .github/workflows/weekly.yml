@@ -1,0 +1,50 @@
+name: weekly
+
+# Finds what breaks without a change in this repository: the README installs
+# the latest cargo-generate, and the generated projects have no Cargo.lock.
+# Never required on pull requests: nobody could fix it there.
+#
+# GitHub disables this workflow when the repository has no activity for 60
+# days. See templates/README.md to enable it again.
+on:
+  # Mondays.
+  schedule:
+    - cron: "17 5 * * 1"
+  # By hand, from the page of the workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # What a new user does, with the template that is on GitHub: the one of main.
+  # So the README and the expected manifests are those of main too, even when
+  # the workflow runs by hand from another branch.
+  readme:
+    name: readme
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      # The command of the README, and so the latest version.
+      - name: Install the latest cargo-generate
+        id: install
+        run: cargo install --locked cargo-generate
+      - run: templates/test.sh readme
+      # The other names and cases, with this version, even if the README fails.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: templates/test.sh render
+
+  # The jobs of the pull requests, with the latest stable Rust.
+  template:
+    uses: ./.github/workflows/template.yml
+    with:
+      rust: stable

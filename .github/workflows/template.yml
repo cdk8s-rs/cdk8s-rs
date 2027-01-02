@@ -5,10 +5,14 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Mondays. These projects have no Cargo.lock: a new version of a dependency,
-  # or of Rust, can break them without a change in this repository.
-  schedule:
-    - cron: "17 5 * * 1"
+  # Every week, from weekly.yml. No schedule here: GitHub disables a workflow
+  # that has one when the repository is inactive, and a pull request could then
+  # wait forever for these jobs.
+  workflow_call:
+    inputs:
+      rust:
+        description: Replaces the pinned Rust, except in the job `msrv`.
+        type: string
 
 permissions:
   contents: read
@@ -74,8 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          # Every week, the latest stable Rust instead of the pinned one.
-          toolchain: ${{ github.event_name == 'schedule' && matrix.name != 'msrv' && 'stable' || matrix.rust }}
+          toolchain: ${{ inputs.rust && matrix.name != 'msrv' && inputs.rust || matrix.rust }}
           components: clippy, rustfmt
       # The program of the release, pinned by checksum. It needs a more recent
       # Rust than the template to compile.
