@@ -1,12 +1,12 @@
 [template]
 cargo_generate_version = ">=0.23.0"
+# The files are copied as they are here, already formatted.
+fmt = false
+# It covers the template. The license of a project is the choice of its author.
+ignore = ["LICENSE"]
 
-# A fixed default: cargo-generate cannot compute one from the project's name.
-[placeholders.namespace]
-type = "string"
-prompt = "Kubernetes namespace of the objects?"
-default = "demo"
-regex = "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
-
+# No question here: cargo-generate would ask it after it creates the directory,
+# and leave the directory empty if the user stops or gives a wrong answer.
 [hooks]
-pre = ["names.rhai"]
+init = ["name.rhai"]
+pre = ["keep_name.rhai"]

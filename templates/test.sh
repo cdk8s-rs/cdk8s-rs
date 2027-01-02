@@ -4,8 +4,9 @@
 # only to a temporary directory.
 #
 # Usage, from anywhere:
-#   templates/test.sh [--no-lint] [published|repository|kubernetes]...
+#   templates/test.sh [--no-lint] [render|published|repository|kubernetes]...
 #
+# - render: the questions, the names and the files, without compiling;
 # - published: the project as the user gets it, with the crates of crates.io;
 # - repository: the same project with the crates of this repository, to find
 #   what would break it before a release;
@@ -18,16 +19,19 @@ set -eu
 
 lint=yes
 sources=
+render=no
 kubernetes=no
 for arg in "$@"; do
     case $arg in
     --no-lint) lint=no ;;
+    render) render=yes ;;
     published | repository) sources="$sources $arg" ;;
     kubernetes) kubernetes=yes ;;
-    *) echo "usage: $0 [--no-lint] [published|repository|kubernetes]..." >&2 && exit 2 ;;
+    *) echo "usage: $0 [--no-lint] [render|published|repository|kubernetes]..." >&2 && exit 2 ;;
     esac
 done
-if [ -z "$sources" ] && [ "$kubernetes" = no ]; then
+if [ "$render$sources$kubernetes" = nono ]; then
+    render=yes
     sources="published repository"
     kubernetes=yes
 fi
@@ -57,62 +61,250 @@ git init --quiet
 git add --all
 git commit --quiet --message test
 
+case $(uname) in
+MINGW* | MSYS*) windows=yes ;;
+*) windows=no ;;
+esac
+
+case $(cargo generate --version) in
+*" 0.23."*) oldest=yes ;;
+*) oldest=no ;;
+esac
+
+# The names of the tests, by length. A namespace has 63 characters at most.
+name59=aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeefffffffff
+name60=${name59}f
+name63=${name60}ggg
+
 # generate <directory> <options of cargo generate>...
-# Creates the project in a new directory. Its output goes to $work/log.
+# Creates the project in a new directory. Its output goes to $work/log. It has
+# no terminal, as in a script.
+silent=--silent
 generate() {
     mkdir "$work/$1" && cd "$work/$1" && shift
-    cargo generate --git "$work/template" templates/app --silent "$@" >"$work/log" 2>&1
+    cargo generate --git "$work/template" templates/app $silent "$@" >"$work/log" 2>&1 </dev/null
 }
 
-# ---------------------------------------------------------------------------
-echo "== the files of the project"
+# A new directory for each test.
+count=0
+next() { count=$((count + 1)) && new=case-$count; }
 
-generate files --name my-app --no-fmt || { cat "$work/log"; fail "no project"; }
-cd my-app
-find . -path ./.git -prune -o -type f -print | LC_ALL=C sort >"$work/files.txt"
-cat >"$work/files.expected" <<'FILES'
+# ---------------------------------------------------------------------------
+# without_cr: Git may add carriage returns to the template on Windows.
+without_cr() { if [ "$windows" = yes ]; then tr -d '\r'; else cat; fi; }
+
+# rendered <name> <kebab> <options>...: the files of the project are exactly
+# those of the template, where only the name is replaced.
+rendered() {
+    name=$1 kebab=$2
+    shift 2
+    next
+    generate "$new" --name "$name" "$@" || { cat "$work/log"; fail "no project: $name $*"; }
+    cd "$name" || fail "no directory $name"
+    find . -path ./.git -prune -o -type f -print | LC_ALL=C sort >"$work/files.txt"
+    cat >"$work/files.expected" <<'FILES'
 ./.gitattributes
 ./.gitignore
 ./Cargo.toml
-./LICENSE
 ./README.md
 ./src/main.rs
 ./src/web_service.rs
 FILES
-diff "$work/files.expected" "$work/files.txt" || fail "other files than expected"
-[ -d .git ] || fail "no Git repository"
-if grep -rnE '\{\{|\{%|%\}' --exclude-dir=.git .; then fail "a placeholder is left"; fi
-if grep -nE '(path|git) *=' Cargo.toml; then fail "a dependency is not from crates.io"; fi
-grep -q 'LICENSE' README.md || fail "the README does not give the license"
-
-# Without the directory of the template, the result is the same.
-mkdir "$work/short" && cd "$work/short"
-cargo generate --git "$work/template" --silent --name my-app --no-fmt >"$work/log" 2>&1 || { cat "$work/log"; fail "no project"; }
-diff -r --exclude=.git "$work/files/my-app" "$work/short/my-app" || fail "cargo-generate.toml selects something else"
-
-# ---------------------------------------------------------------------------
-echo "== names and namespaces that are refused"
-
-# refused <directory> <reason> <options>...
-refused() {
-    dir=$1 reason=$2
-    shift 2
-    if generate "$dir" "$@"; then fail "accepted: $*"; fi
-    grep -qF -- "$reason" "$work/log" || { cat "$work/log"; fail "refused for another reason: $*"; }
-    [ -z "$(find "$work/$dir" -type f)" ] || fail "files were written: $*"
+    diff "$work/files.expected" "$work/files.txt" || fail "other files than expected"
+    while read -r file; do
+        source=$work/template/templates/app/$file
+        [ -e "$source" ] || source=$source.liquid
+        sed -e "s/{{project-name | kebab_case}}/$kebab/g" -e "s/{{project-name}}/$name/g" \
+            -e "s|svc/{%.*%} |svc/$kebab-web |" "$source" | without_cr >"$work/rendered"
+        without_cr <"$file" | diff "$work/rendered" - || fail "$file is not the one of the template, for $name"
+        if grep -nE '\{\{|\{%|%\}' "$file"; then fail "a placeholder is left in $file"; fi
+    done <"$work/files.expected"
+    echo "$name: the files of the template"
 }
-name59=aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeefffffffff
-name60=${name59}f
-long=${name60}ggg # 63 characters
-refused name-digit 'cannot name the project' --name 2048
-refused name-accent 'cannot name the project' --name été
-refused name-long 'cannot name the project' --name "${long}h"
-refused name-digit-after 'cannot name the project' --force --name _2048
-refused name-space 'cannot name the project' --force --name 'my app'
-refused ns-case 'not a valid value for namespace' --name my-app --define namespace=Team
-refused ns-underscore 'not a valid value for namespace' --name my-app --define namespace=team_a
-refused ns-dash 'not a valid value for namespace' --name my-app --define namespace=team-
-refused ns-long 'not a valid value for namespace' --name my-app --define "namespace=${long}h"
+
+# refused <reason> <options>...: an error with this reason, and nothing left.
+refused() {
+    reason=$1
+    shift
+    next
+    if generate "$new" "$@"; then fail "accepted: $*"; fi
+    grep -qF -- "$reason" "$work/log" || { cat "$work/log"; fail "refused for another reason: $*"; }
+    [ -z "$(ls -A "$work/$new")" ] || fail "something is left: $*"
+}
+
+# named <project> <chart> <options>...: the name is the same everywhere. The
+# directory, the package and the README have the name of the project, and
+# Kubernetes has the one of the chart, for the namespace too.
+named() {
+    project=$1 chart=$2
+    shift 2
+    next
+    generate "$new" "$@" || { cat "$work/log"; fail "refused: $*"; }
+    consistent "$project" "$chart" "$*"
+}
+consistent() {
+    [ "$(ls -A "$work/$new")" = "$1" ] || fail "the directory is not $1: $3"
+    cd "$work/$new/$1"
+    grep -q "^name = \"$1\"" Cargo.toml || fail "the package is not $1: $3"
+    grep -q "^# $1\$" README.md || without_cr <README.md | grep -q "^# $1\$" || fail "the README is not about $1: $3"
+    grep -q "^const NAME: &str = \"$2\";" src/main.rs || fail "the chart is not $2: $3"
+    grep -q "^const NAMESPACE: &str = \"$2\";" src/main.rs || fail "the namespace is not $2: $3"
+}
+
+# ignored <value> <project>: the user knows that this value is not used.
+# cargo-generate 0.23 ignores it before the template can see it.
+ignored() {
+    if [ "$oldest" = yes ]; then return; fi
+    grep -qF "\"$1\" is ignored: the project is named \"$2\"" "$work/log" || { cat "$work/log"; fail "no message about $1"; }
+}
+
+# asked <project or ""> <answers>...: answers the question in a terminal.
+asked() {
+    project=$1
+    shift
+    next
+    mkdir "$work/$new"
+    answered "$project" "$@"
+}
+answered() {
+    project=$1
+    shift
+    cd "$work/$new"
+    status=0
+    python3 "$repo/templates/terminal.py" "$@" -- cargo generate --git "$work/template" templates/app \
+        >"$work/log" 2>&1 || status=$?
+    if [ -n "$project" ]; then
+        [ "$status" = 0 ] || { cat "$work/log"; fail "no project, status $status: $*"; }
+        consistent "$project" "$project" "$*"
+    else
+        # Interrupted: 130 is 128 and the signal of Ctrl-C.
+        [ "$status" = 130 ] || { cat "$work/log"; fail "not interrupted, status $status: $*"; }
+        [ -z "$(ls -A "$work/$new")" ] || fail "something is left: $*"
+    fi
+}
+
+if [ "$render" = yes ]; then
+    cargo generate --version
+    echo "== the files of the project"
+    rendered my-app my-app
+    rendered my_app my-app
+    [ -d .git ] || fail "no Git repository"
+    if grep -nE '(path|git) *=' Cargo.toml; then fail "a dependency is not from crates.io"; fi
+    grep -q 'https://github.com/cdk8s-rs/cdk8s-rs/blob/main/templates/app/LICENSE' README.md || fail "the README does not give the license"
+
+    # Without the directory of the template, the result is the same. Version
+    # 0.23 asks for the directory, even if there is only one.
+    if [ "$oldest" = no ]; then
+        mkdir "$work/short" && cd "$work/short"
+        cargo generate --git "$work/template" --silent --name my_app >"$work/log" 2>&1 </dev/null || { cat "$work/log"; fail "no project"; }
+        diff -r --exclude=.git "$work/$new/my_app" my_app || fail "cargo-generate.toml selects something else"
+    fi
+
+    echo "== names that are refused"
+    letter='it needs a letter first'
+    windows_name='Windows reserves this name'
+    for name in 2048 1app é été 'my app' 'My App' my.app my/app _app -app; do refused "$letter" --name="$name"; done
+    for name in con aux nul prn com1 com2 com3 com4 com5 com6 com7 com8 com9 lpt1 lpt2 lpt3 lpt4 lpt5 lpt6 lpt7 lpt8 \
+        lpt9 CON cOn Aux nUL PRN Com1 cOm9 LPT1 lpT9; do refused "$windows_name" --name "$name"; done
+    for name in default Default kube-system kube_system KubeSystem kube-public kube-node-lease KUBE-NODE-LEASE; do
+        refused 'this namespace belongs to Kubernetes' --name "$name"
+    done
+    for name in build Build BUILD bUild deps Deps examples incremental; do
+        refused 'Cargo keeps this name' --name "$name"
+    done
+    refused '63 characters at most' --name "${name63}h"
+    # --force does not turn the check off.
+    refused "$letter" --force --name 2048
+    refused "$letter" --force --name 'my app'
+    refused "$windows_name" --force --name cOn
+    refused '63 characters at most' --force --name "${name63}h"
+
+    echo "== names that are accepted"
+    for name in a web2048 console com com0 com10 lpt10 nul1 kube-tools defaults builder test match core cdk8s-core \
+        "$name59" "$name60" "$name63"; do named "$name" "$name" --name "$name"; done
+    # cargo-generate converts a name that is neither in kebab case nor in snake
+    # case, unless --force. Kubernetes has no capital letters.
+    named my-app my-app --name MyApp
+    grep -q 'Renaming project' "$work/log" || fail "MyApp is renamed without a message"
+    named MyApp my-app --force --name MyApp
+
+    echo "== other ways to give a name"
+    # Without a terminal: a script gives --name.
+    silent=
+    named my-app my-app --name my-app
+    refused 'not a terminal'
+    export CARGO_GENERATE_VALUE_PROJECT_NAME=my-app
+    refused 'not a terminal'
+    unset CARGO_GENERATE_VALUE_PROJECT_NAME
+    silent=--silent
+    refused 'required arguments were not provided'
+    # These values come after the check of the name, once the directory exists.
+    for value in 2048 other kube-system; do
+        named my-app my-app --name my-app --define "project-name=$value"
+        ignored "$value" my-app
+        printf '[values]\nproject-name = "%s"\n' "$value" >"$work/values.toml"
+        named my-app my-app --name my-app --values-file "$work/values.toml"
+        ignored "$value" my-app
+        named my-app my-app --name my-app --config "$work/values.toml"
+        ignored "$value" my-app
+    done
+    named my_app my-app --name my_app --define project-name=other
+    ignored other my_app
+    named my-app my-app --name MyApp --define project-name=other
+    ignored other my-app
+    named MyApp my-app --force --name MyApp --define project-name=other
+    ignored other MyApp
+
+    echo "== where there is something already"
+    next
+    mkdir -p "$work/$new/my-app" && cd "$work/$new" && echo mine >my-app/README.md
+    if cargo generate --git "$work/template" templates/app --silent --name my-app >"$work/log" 2>&1 </dev/null; then
+        fail "an existing directory is accepted"
+    fi
+    grep -q 'already exists' "$work/log" || { cat "$work/log"; fail "another error"; }
+    [ "$(ls -A my-app) $(cat my-app/README.md)" = "README.md mine" ] || fail "an existing directory has changed"
+    # In the current directory.
+    next
+    mkdir "$work/$new" && cd "$work/$new" && echo mine >README.md
+    if cargo generate --git "$work/template" templates/app --silent --init --name con >"$work/log" 2>&1 </dev/null; then
+        fail "accepted: --init --name con"
+    fi
+    grep -qF "$windows_name" "$work/log" || { cat "$work/log"; fail "another error"; }
+    [ "$(ls -A)" = README.md ] || fail "something is left: --init --name con"
+    cargo generate --git "$work/template" templates/app --silent --init --name my-app >"$work/log" 2>&1 </dev/null ||
+        { cat "$work/log"; fail "refused: --init"; }
+    [ "$(cat README.md)" = mine ] || fail "--init has changed a file"
+    grep -q '^name = "my-app"' Cargo.toml || fail "no project: --init"
+    # A workspace does not get a project that is refused.
+    next
+    mkdir "$work/$new" && cd "$work/$new" && printf '[workspace]\nmembers = []\n' | tee Cargo.toml >"$work/workspace.toml"
+    if cargo generate --git "$work/template" templates/app --silent --name con >"$work/log" 2>&1 </dev/null; then
+        fail "accepted in a workspace: con"
+    fi
+    cmp "$work/workspace.toml" Cargo.toml && [ "$(ls -A)" = Cargo.toml ] || fail "the workspace has changed"
+
+    echo "== the question"
+    if [ "$windows" = yes ]; then
+        echo "NOT TESTED on Windows, where Python has no terminal: see templates/README.md"
+    else
+        asked my-app my-app
+        asked ok 2048 con Kube-System Build 'my app' été "${name63}h" ok
+        [ "$(grep -c 'cannot name the project' "$work/log")" = 7 ] || { cat "$work/log"; fail "a refusal has no reason"; }
+        asked ok '' ok
+        asked '' '^C'
+        answered ok ok # in the same directory: nothing prevents a second try
+        asked '' 2048 '^C'
+        answered ok ok
+        next
+        mkdir -p "$work/$new/my-app" && cd "$work/$new"
+        if python3 "$repo/templates/terminal.py" my-app -- cargo generate --git "$work/template" templates/app >"$work/log" 2>&1; then
+            fail "an existing directory is accepted"
+        fi
+        grep -q 'already exists' "$work/log" || { cat "$work/log"; fail "another error"; }
+        [ -z "$(ls -A my-app)" ] || fail "an existing directory has changed"
+        echo "answered in a terminal, interrupted and tried again"
+    fi
+fi
 
 # ---------------------------------------------------------------------------
 # The requirement of the template, and the version of the repository.
@@ -301,8 +493,7 @@ for source in $sources; do
 cdk8s-core = { path = "$repo/crates/cdk8s-core" }
 CONFIG
     fi
-    # --no-fmt: cargo-generate must not hide that the template is badly formatted.
-    generate "$source/new" --name my-app --no-fmt || { cat "$work/log"; fail "no project"; }
+    generate "$source/new" --name my-app || { cat "$work/log"; fail "no project"; }
     cd my-app
 
     cargo run
@@ -408,7 +599,7 @@ if [ "$kubernetes" = yes ]; then
     unreadable 'is not a list' '# Kubernetes versions: v1_36, latest'
     unreadable 'is not a list' '# Kubernetes versions: v1_36,'
     unreadable 'has a version twice' '# Kubernetes versions: v1_36, v1_36'
-    generate kubernetes/new --name my-app --no-fmt || { cat "$work/log"; fail "no project"; }
+    generate kubernetes/new --name my-app || { cat "$work/log"; fail "no project"; }
     cd my-app
     versions=$(announced Cargo.toml)
     echo "announced:" $versions
@@ -424,65 +615,85 @@ if [ "$kubernetes" = yes ]; then
         selects "$version"
     done
 fi
-# The rest is about names: it does not depend on the version of Kubernetes.
+# The rest compiles, with the crates of the last source.
 if [ -z "$sources" ]; then
-    echo "the template is correct with the versions of Kubernetes"
+    echo "the template is correct"
     exit 0
 fi
 
 # ---------------------------------------------------------------------------
-echo "== names and namespaces that are accepted"
+echo "== projects with other names"
 
-# accepted <directory> <name> <package> <chart>: the project runs, its package
-# and its objects have the expected names, and its README uses them.
-accepted() {
-    generate "$1" --name "$2" --define namespace=team-a || { cat "$work/log"; fail "refused: $2"; }
-    cd "$3" || fail "no directory $3"
-    grep -q "^name = \"$3\"" Cargo.toml || fail "the package of $2 is not $3"
-    cargo run --quiet || fail "the project $2 does not run"
-    grep -q "app.kubernetes.io/part-of: $4\$" "dist/$4.yaml" || fail "the chart of $2 is not $4"
-    grep -q '^  namespace: team-a$' "dist/$4.yaml" || fail "the namespace of $2 is not team-a"
+# The name is twice in the paths of target/, and the linker of Windows accepts
+# 260 characters. It is a limit of the directory, not of the name.
+if [ "$windows" = yes ] && [ "${#work}" -gt 25 ]; then
+    fail "$work is too long to compile long names on Windows: set TMPDIR to a short directory, such as C:/t"
+fi
 
-    # The name that `kubectl port-forward` gets in the README is the one of the
-    # Service, and the file that the README announces is there.
-    service=$(awk '/^kind: / { kind = $2 } kind == "Service" && /^  name: / { print $2 }' "dist/$4.yaml")
-    documented=$(sed -n 's|^kubectl -n team-a port-forward svc/\([^ ]*\) 8080:80.*|\1|p' README.md)
-    [ -n "$service" ] || fail "no Service in the manifests of $2"
-    [ "$documented" = "$service" ] || fail "the README of $2 says $documented, the Service is $service"
-    grep -qF "# writes dist/$4.yaml" README.md || fail "the README of $2 announces another file than dist/$4.yaml"
-    echo "$2: package $3, chart $4, Service $service"
+# in_kubernetes <kind of value> <value>: a DNS label that starts with a letter.
+in_kubernetes() {
+    printf '%s\n' "$2" | grep -qxE '[a-z]([-a-z0-9]*[a-z0-9])?' && [ "${#2}" -le 63 ] || fail "$1: $2 (${#2} characters)"
 }
-accepted ok-underscore my_app my_app my-app
-accepted ok-space 'My App' my-app my-app
-accepted ok-digits web2048 web2048 web2048
-# Up to 59 characters, the chart has the name of the project. From 60 to 63,
-# the limit, it has a shorter one, or `<chart>-web` would not fit in 63.
-# The name is twice in the paths of the build: together, more than the 260
-# characters that the linker of Windows accepts.
-case $(uname) in
-MINGW* | MSYS*) echo "SKIPPED on Windows: names of 59, 60 and 63 characters" ;;
-*)
-    start=aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeeff # 52 characters
-    accepted ok-59 "$name59" "$name59" "$name59"
-    accepted ok-60 "$name60" "$name60" "$start-1f0d20"
-    accepted ok-63 "$long" "$long" "$start-59ee67"
-    # Another end, another chart: the objects of one do not replace the other's.
-    accepted ok-63-end "${name60}ggh" "${name60}ggh" "$start-59ee68"
-    # The cut falls after a dash.
-    accepted ok-63-dash "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeef-fffffffffgg" \
-        "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeef-fffffffffgg" \
-        "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeef-ec187f"
-    ;;
-esac
+
+# compiled <project> <chart> [<options>...]: the project runs, the manifests
+# that it writes have valid names, and its README says the real ones. Without
+# options, --name gives the name of the project.
+compiled() {
+    project=$1 chart=$2
+    shift 2
+    [ $# -gt 0 ] || set -- --name "$project"
+    named "$project" "$chart" "$@"
+    cargo run --quiet || fail "the project $project does not run"
+    cargo test --locked --quiet >"$work/log" 2>&1 || { cat "$work/log"; fail "the test of $project fails"; }
+    if [ "$lint" = yes ]; then
+        cargo fmt --check || fail "rustfmt would change $project"
+        cargo clippy --locked --quiet --all-targets -- -D warnings || fail "clippy refuses $project"
+    fi
+
+    manifests=dist/$chart.yaml
+    [ "$(ls dist)" = "$chart.yaml" ] || fail "$project writes other manifests: $(ls dist)"
+    [ "$(grep -c '^kind: ' "$manifests")" = 3 ] || fail "$project does not have three objects"
+    names=$(sed -n 's/^  name: //p' "$manifests" | sort -u)
+    [ "$(sed -n 's/^  name: //p' "$manifests" | wc -l | tr -d ' ')" = 3 ] || fail "an object of $project has no name"
+    in_kubernetes "the name of the objects of $project" "$names" # the same for the three
+    [ "$(sed -n 's/^  namespace: //p' "$manifests" | sort -u)" = "$chart" ] || fail "the namespace of $project is not $chart"
+    in_kubernetes "the namespace of $project" "$chart"
+    [ "$(sed -n 's|^ *app.kubernetes.io/part-of: ||p' "$manifests" | sort -u)" = "$chart" ] || fail "the label of $project is not $chart"
+    [ "$(sed -n 's|^ *app.kubernetes.io/name: ||p' "$manifests" | sort -u)" = "$names" ] || fail "the pods of $project have another label"
+    [ "$(sed -n 's/^ *serviceAccountName: //p' "$manifests")" = "$names" ] || fail "the pods of $project have another ServiceAccount"
+    # However the project is named, the same chart gives the same manifests.
+    if [ "$chart" = my-app ]; then
+        diff --strip-trailing-cr "$expected" "$manifests" || fail "the manifests of $project are not the expected ones"
+    fi
+
+    # cdk8s-core shortens the names of more than 63 characters.
+    service=$chart-web
+    if [ "${#service}" -gt 63 ]; then service='<name of the Service in dist/>'; else
+        [ "$names" = "$service" ] || fail "the Service of $project is $names"
+    fi
+    grep -qF "kubectl -n $chart port-forward svc/$service 8080:80" README.md || fail "the README of $project does not say $service"
+    grep -qF "# writes $manifests" README.md || fail "the README of $project announces another file than $manifests"
+    echo "$* (${#project} characters): project $project, chart $chart, Service $names"
+}
+compiled my_app my-app
+# cargo-generate converts MyApp, unless --force. The objects are the same.
+compiled my-app my-app --name MyApp
+compiled MyApp my-app --force --name MyApp
+compiled web2048 web2048
+compiled "$name59" "$name59"
+compiled "$name60" "$name60"
+compiled "$name63" "$name63"
+# Another end, another Service: the objects of one do not replace the other's.
+other=$names
+compiled "${name60}ggh" "${name60}ggh"
+[ "$names" != "$other" ] || fail "two projects have the same Service"
+# The cut falls after a dash.
+compiled "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeefff-fffffffgg" \
+    "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeefff-fffffffgg"
 # Words of Rust: the package is a program, no code uses its name.
-accepted ok-keyword match match match
-accepted ok-test test test test
+compiled match match
+compiled test test
 # The same name as a dependency.
-accepted ok-dependency cdk8s-core cdk8s-core cdk8s-core
-# Cargo accepts these packages, but not a program of this name.
-for name in build deps examples incremental; do
-    accepted "ok-$name" "$name" "$name" "$name"
-    grep -q "^name = \"$name-manifests\"" Cargo.toml || fail "the program of $name has no name of its own"
-done
+compiled cdk8s-core cdk8s-core
 
 echo "the template is correct"

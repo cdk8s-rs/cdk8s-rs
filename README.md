@@ -75,11 +75,20 @@ The first command takes a few minutes, and needs a more recent Rust than cdk8s-r
 an older one, or to save time, take the program from its
 [releases](https://github.com/cargo-generate/cargo-generate/releases).
 
-The second asks for the name of the project and for a namespace. Then, in the new directory:
+The second asks for the name of the project, and nothing else: it is the name of the chart and of the namespace too, in
+kebab case (`my_app` gives `my-app`). Names that Cargo, Kubernetes or Windows reserve are refused. Then, in the new
+directory:
 
 ```bash
 cargo run     # writes dist/<name>.yaml
 ```
+
+In a script or a CI, give the name with `--name my-app`. Nothing else names the project: the variable
+`CARGO_GENERATE_VALUE_PROJECT_NAME` alone is not enough, and a `project-name` from `--define`, `--values-file` or the
+configuration of cargo-generate is ignored. Without `--force`, cargo-generate converts `MyApp` to `my-app`.
+
+On Windows, a long name can exceed the 260 characters that the linker accepts for a path. If so, work in a short
+directory, and set `CARGO_TARGET_DIR` to another one.
 
 The project is yours, under the [0BSD license](templates/app/LICENSE), and needs nothing from this repository.
 

@@ -8,8 +8,8 @@ use cdk8s_core::{App, Chart, Layout};
 
 use crate::web_service::WebService;
 
-const NAME: &str = "{{chart_name}}";
-const NAMESPACE: &str = "{{namespace}}";
+const NAME: &str = "{{project-name | kebab_case}}";
+const NAMESPACE: &str = "{{project-name | kebab_case}}";
 
 fn main() -> ExitCode {
     match app().synth() {

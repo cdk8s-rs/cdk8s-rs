@@ -7,19 +7,21 @@ The Kubernetes manifests of `{{project-name}}`, written in Rust with [cdk8s-rs](
 You need Rust 1.89 or later. From this directory:
 
 ```bash
-cargo run     # writes dist/{{chart_name}}.yaml
+cargo run     # writes dist/{{project-name | kebab_case}}.yaml
 cargo test
 ```
 
 Then apply the result with the tool you use. With kubectl:
 
 ```bash
-kubectl create namespace {{namespace}}     # if it does not exist
+kubectl create namespace {{project-name | kebab_case}}     # if it does not exist
 kubectl apply -f dist/
-kubectl -n {{namespace}} port-forward svc/{{chart_name}}-web 8080:80
+kubectl -n {{project-name | kebab_case}} port-forward svc/{% assign name = project-name | kebab_case %}{% if name.size > 59 %}<name of the Service in dist/>{% else %}{{name}}-web{% endif %} 8080:80
 ```
 
 <http://localhost:8080> answers with the details of your request.
+
+To deploy to another namespace, change `NAMESPACE` in `src/main.rs`, and the commands above.
 
 ## What is where
 
@@ -83,5 +85,5 @@ correct, and their merge wrong.
 
 ## License
 
-The files of this project come from the template of cdk8s-rs, under the [0BSD license](LICENSE): do what you want with
-them, without attribution. You can replace `LICENSE` with the license of your project.
+These files come from the template of cdk8s-rs. Do what you want with them, without attribution: they are under the
+[0BSD license](https://github.com/cdk8s-rs/cdk8s-rs/blob/main/templates/app/LICENSE).
