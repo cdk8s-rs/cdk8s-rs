@@ -93,6 +93,22 @@ assert_eq!(app.render()?[0].identity().namespace(), Some("prod"));
 ```
 "#
 )]
+#[cfg_attr(
+    not(feature = "k8s-openapi"),
+    diagnostic::on_unimplemented(
+        message = "`{Self}` is not an object that cdk8s-core knows: it does not implement `cdk8s_core::Resource`",
+        note = "for an object of k8s-openapi, enable the feature `k8s-openapi` of cdk8s-core",
+        note = "for a custom resource, generate its type with cdk8s-crdgen"
+    )
+)]
+#[cfg_attr(
+    feature = "k8s-openapi",
+    diagnostic::on_unimplemented(
+        message = "`{Self}` is not an object that cdk8s-core knows: it does not implement `cdk8s_core::Resource`",
+        note = "if it is an object of k8s-openapi, check its version: cdk8s-core uses 0.29, and `cargo tree --duplicates` shows whether the build has another one too",
+        note = "for a custom resource, generate its type with cdk8s-crdgen"
+    )
+)]
 pub trait Resource: Serialize + 'static {
     /// `apiVersion` of the object, e.g. `apps/v1` or `cert-manager.io/v1`.
     const API_VERSION: &'static str;

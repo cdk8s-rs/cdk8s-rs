@@ -3,7 +3,7 @@
 //!
 //! Nulls are removed on both sides first: a typed value does not keep them,
 //! and for Kubernetes an absent field and a null one are the same object.
-//! Two differences are equivalent, and only these:
+//! Three differences are equivalent, and only these:
 //!
 //! - **N1**: an integer that comes back as a float of equal `f64` value, at
 //!   `minimum`, `maximum` or `multipleOf` in the schema of a
@@ -12,6 +12,10 @@
 //! - **N2**: a number that comes back as the string `Quantity` makes of it
 //!   (`to_string`), when that string is a valid quantity. Kubernetes reads
 //!   `cpu: 1` and `cpu: "1"` as the same quantity.
+//! - **N3**: `apiVersion: v1` and `kind: PersistentVolumeClaim`, added to an
+//!   item of `spec.volumeClaimTemplates` of an `apps/v1` `StatefulSet` that
+//!   leaves them out. The items are whole objects for the Rust type, which
+//!   always writes both. So does the API server, whatever it receives.
 //!
 //! Every other difference is reported with its path, never with the values.
 
@@ -28,10 +32,13 @@ pub(crate) struct Difference {
 
 /// Compares the JSON that was read with the JSON the Rust type wrote back.
 pub(crate) fn differences(api_version: &str, kind: &str, read: &Value, written: &Value) -> Vec<Difference> {
-    let crd = api_version == "apiextensions.k8s.io/v1" && kind == "CustomResourceDefinition";
+    let rules = Rules {
+        crd: api_version == "apiextensions.k8s.io/v1" && kind == "CustomResourceDefinition",
+        stateful_set: api_version == "apps/v1" && kind == "StatefulSet",
+    };
     let mut out = Vec::new();
     let mut path = String::new();
-    compare(&without_nulls(read), &without_nulls(written), &mut path, &mut Vec::new(), crd, &mut out);
+    compare(&without_nulls(read), &without_nulls(written), &mut path, &mut Vec::new(), rules, &mut out);
     out
 }
 
@@ -55,7 +62,16 @@ fn without_nulls(value: &Value) -> Value {
     }
 }
 
-/// A path segment, to decide where N1 applies.
+/// The equivalences that hold for one kind only.
+#[derive(Clone, Copy)]
+struct Rules {
+    /// N1.
+    crd: bool,
+    /// N3.
+    stateful_set: bool,
+}
+
+/// A path segment, to decide where N1 and N3 apply.
 enum Segment {
     Key(String),
     Index,
@@ -66,17 +82,17 @@ fn compare(
     written: &Value,
     path: &mut String,
     segments: &mut Vec<Segment>,
-    crd: bool,
+    rules: Rules,
     out: &mut Vec<Difference>,
 ) {
     match (read, written) {
-        (Value::Object(a), Value::Object(b)) => compare_maps(a, b, path, segments, crd, out),
+        (Value::Object(a), Value::Object(b)) => compare_maps(a, b, path, segments, rules, out),
         (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
             for (i, (x, y)) in a.iter().zip(b).enumerate() {
                 let len = path.len();
                 path.push_str(&format!("[{i}]"));
                 segments.push(Segment::Index);
-                compare(x, y, path, segments, crd, out);
+                compare(x, y, path, segments, rules, out);
                 segments.pop();
                 path.truncate(len);
             }
@@ -85,7 +101,7 @@ fn compare(
             out.push(Difference { path: path.clone(), what: "has a different number of items" });
         }
         _ if read == written => {}
-        (Value::Number(a), Value::Number(b)) if crd && schema_bound(segments) && integer_as_float(a, b) => {}
+        (Value::Number(a), Value::Number(b)) if rules.crd && schema_bound(segments) && integer_as_float(a, b) => {}
         (Value::Number(n), Value::String(s)) if is_quantity_rendering(n, s) => {}
         (Value::Number(_), Value::Number(_)) => out.push(Difference { path: path.clone(), what: "changed number" }),
         (a, b) if kind(a) == kind(b) => out.push(Difference { path: path.clone(), what: "changed value" }),
@@ -98,7 +114,7 @@ fn compare_maps<'m>(
     b: &'m Map<String, Value>,
     path: &mut String,
     segments: &mut Vec<Segment>,
-    crd: bool,
+    rules: Rules,
     out: &mut Vec<Difference>,
 ) {
     let mut keys: Vec<&'m String> = a.keys().chain(b.keys().filter(|k| !a.contains_key(*k))).collect();
@@ -109,10 +125,11 @@ fn compare_maps<'m>(
         match (a.get(key), b.get(key)) {
             (Some(x), Some(y)) => {
                 segments.push(Segment::Key(key.clone()));
-                compare(x, y, path, segments, crd, out);
+                compare(x, y, path, segments, rules, out);
                 segments.pop();
             }
             (Some(_), None) => out.push(Difference { path: path.clone(), what: "is dropped by the Rust type" }),
+            (None, Some(y)) if rules.stateful_set && is_claim_template_type(segments, key, y) => {}
             (None, Some(_)) => out.push(Difference { path: path.clone(), what: "is added by the Rust type" }),
             (None, None) => unreachable!("the key comes from one of the maps"),
         }
@@ -146,6 +163,14 @@ fn schema_bound(segments: &[Segment]) -> bool {
             _ => return false,
         };
     }
+}
+
+/// N3: `key` and its value are the type of a claim, and `segments` lead to an
+/// item of `spec.volumeClaimTemplates`.
+fn is_claim_template_type(segments: &[Segment], key: &str, written: &Value) -> bool {
+    matches!(segments, [Segment::Key(spec), Segment::Key(claims), Segment::Index]
+        if spec == "spec" && claims == "volumeClaimTemplates")
+        && matches!((key, written.as_str()), ("apiVersion", Some("v1")) | ("kind", Some("PersistentVolumeClaim")))
 }
 
 /// N1: an integer read, a float of the same `f64` value written.
@@ -218,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn n1_accepts_integer_to_float_only_at_crd_schema_bounds() {
+    fn n1_accepts_integer_to_float_only_at_crd_crd() {
         assert!(diff("CustomResourceDefinition", crd(json!(31)), crd(json!(31.0))).is_empty());
         assert_eq!(
             diff("Pod", json!({"spec": {"minimum": 31}}), json!({"spec": {"minimum": 31.0}})),
@@ -258,6 +283,65 @@ mod tests {
                 "spec.replicas changed number",
             ]
         );
+    }
+
+    #[test]
+    fn n3_accepts_only_the_type_of_a_claim_template() {
+        let of = |api: &str, kind: &str, read: Value, written: Value| -> Vec<String> {
+            differences(api, kind, &read, &written).iter().map(|d| format!("{} {}", display(&d.path), d.what)).collect()
+        };
+        let set = |read: Value, written: Value| of("apps/v1", "StatefulSet", read, written);
+        let claims = |claim: Value| json!({"spec": {"volumeClaimTemplates": [claim]}});
+        let none = || json!({});
+        let both = || json!({"apiVersion": "v1", "kind": "PersistentVolumeClaim"});
+
+        assert!(set(claims(none()), claims(both())).is_empty());
+        assert!(set(claims(json!({"apiVersion": "v1"})), claims(both())).is_empty());
+        assert!(set(claims(json!({"kind": "PersistentVolumeClaim"})), claims(both())).is_empty());
+
+        // Another value, or another field.
+        for (written, field) in [
+            (json!({"apiVersion": "v2"}), "apiVersion"),
+            (json!({"apiVersion": 1}), "apiVersion"),
+            (json!({"apiVersion": "PersistentVolumeClaim"}), "apiVersion"),
+            (json!({"kind": "Pod"}), "kind"),
+            (json!({"kind": "v1"}), "kind"),
+            (json!({"status": {}}), "status"),
+        ] {
+            let expected = format!("spec.volumeClaimTemplates[0].{field} is added by the Rust type");
+            assert_eq!(set(claims(none()), claims(written)), [expected]);
+        }
+        // A value that was read is never replaced nor lost.
+        let kind = |what: &str| [format!("spec.volumeClaimTemplates[0].kind {what}")];
+        assert_eq!(set(claims(json!({"kind": "Pod"})), claims(both())), kind("changed value"));
+        assert_eq!(set(claims(both()), claims(json!({"apiVersion": "v1"}))), kind("is dropped by the Rust type"));
+        // A claim is never added.
+        assert_eq!(
+            set(json!({"spec": {"volumeClaimTemplates": []}}), claims(both())),
+            ["spec.volumeClaimTemplates has a different number of items"]
+        );
+
+        // The same fields anywhere else.
+        for place in [
+            |v: Value| v,
+            |v: Value| json!({"spec": v}),
+            |v: Value| json!({"spec": {"template": v}}),
+            |v: Value| json!({"spec": {"others": [v]}}),
+            |v: Value| json!({"spec": {"volumeClaimTemplates": v}}),
+            |v: Value| json!({"spec": {"volumeClaimTemplates": [{"spec": v}]}}),
+            |v: Value| json!({"spec": {"volumeClaimTemplates": [[v]]}}),
+            |v: Value| json!({"spec": {"template": {"volumeClaimTemplates": [v]}}}),
+            |v: Value| json!({"status": {"volumeClaimTemplates": [v]}}),
+            |v: Value| json!({"volumeClaimTemplates": [v]}),
+        ] {
+            assert_eq!(set(place(none()), place(both())).len(), 2, "{}", place(both()));
+        }
+        // The same place in another kind.
+        for (api, kind) in
+            [("apps/v1", "Deployment"), ("apps/v1beta1", "StatefulSet"), ("example.com/v1", "StatefulSet")]
+        {
+            assert_eq!(of(api, kind, claims(none()), claims(both())).len(), 2, "{api} {kind}");
+        }
     }
 
     #[test]
