@@ -3,26 +3,34 @@
 # and checks them. It needs cargo-generate, Git and the network, and writes
 # only to a temporary directory.
 #
-# Usage, from anywhere: templates/test.sh [--no-lint] [published|repository]...
+# Usage, from anywhere:
+#   templates/test.sh [--no-lint] [published|repository|kubernetes]...
 #
 # - published: the project as the user gets it, with the crates of crates.io;
 # - repository: the same project with the crates of this repository, to find
-#   what would break it before a release.
+#   what would break it before a release;
+# - kubernetes: the project as the user gets it, with each version of
+#   Kubernetes that its Cargo.toml announces.
 #
-# Both by default. --no-lint leaves out rustfmt and clippy, whose advice
+# All by default. --no-lint leaves out rustfmt and clippy, whose advice
 # changes with the version of Rust.
 set -eu
 
 lint=yes
 sources=
+kubernetes=no
 for arg in "$@"; do
     case $arg in
     --no-lint) lint=no ;;
     published | repository) sources="$sources $arg" ;;
-    *) echo "usage: $0 [--no-lint] [published|repository]..." >&2 && exit 2 ;;
+    kubernetes) kubernetes=yes ;;
+    *) echo "usage: $0 [--no-lint] [published|repository|kubernetes]..." >&2 && exit 2 ;;
     esac
 done
-: "${sources:=published repository}"
+if [ -z "$sources" ] && [ "$kubernetes" = no ]; then
+    sources="published repository"
+    kubernetes=yes
+fi
 
 fail() {
     echo "FAILED: $*" >&2
@@ -63,6 +71,7 @@ generate files --name my-app --no-fmt || { cat "$work/log"; fail "no project"; }
 cd my-app
 find . -path ./.git -prune -o -type f -print | LC_ALL=C sort >"$work/files.txt"
 cat >"$work/files.expected" <<'FILES'
+./.gitattributes
 ./.gitignore
 ./Cargo.toml
 ./LICENSE
@@ -111,6 +120,170 @@ wanted=$(sed -n 's/^cdk8s-core = .*version = "\([0-9]*\.[0-9]*\)\..*/\1/p' "$rep
 current=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\)\..*/\1/p' "$repo/Cargo.toml")
 [ -n "$wanted" ] && [ -n "$current" ] || fail "no version found"
 
+# same_files <directory> <directory>: the same files, byte for byte. `cmp`
+# never ignores the line endings, on any system.
+same_files() {
+    [ "$(cd "$1" && find . -type f | LC_ALL=C sort)" = "$(cd "$2" && find . -type f | LC_ALL=C sort)" ] || return 1
+    for file in $(cd "$1" && find . -type f); do
+        cmp "$1/$file" "$2/$file" || return 1
+    done
+}
+
+# has_cr <file>: the file has carriage returns.
+has_cr() { [ "$(tr -cd '\r' <"$1" | wc -c)" -gt 0 ]; }
+
+# intact <dist> <situation>: in the current project, Git left dist/ as it was
+# written, `cargo run` accepts it, and there is nothing to commit.
+intact() {
+    if ! same_files "$1" dist; then
+        cargo run --locked --quiet || true
+        fail "$2: Git changed the files of dist/"
+    fi
+    cargo run --locked --quiet >"$work/log" 2>&1 || { cat "$work/log"; fail "$2: the project does not run"; }
+    same_files "$1" dist || fail "$2: a run changes dist/"
+    [ -z "$(git status --porcelain)" ] || { git status --short; fail "$2: there is something to commit"; }
+    echo "$2: dist/ is intact"
+}
+
+# change <branch> <file> <sed expression>: a branch from $base with a change of
+# the program, and the manifests it gives. Then back to $base.
+change() {
+    git checkout --quiet -b "$1" "$base"
+    sed "$3" "$2" >"$work/edited"
+    if cmp -s "$work/edited" "$2"; then fail "the branch $1 does not change $2"; fi
+    cp "$work/edited" "$2"
+    cargo run --locked --quiet >/dev/null
+    git add --all
+    git commit --quiet --message "$1"
+    git checkout --quiet "$base"
+}
+
+# conflict <command>...: this merge stops, with conflicts in dist/ only.
+conflict() {
+    if "$@" >"$work/log" 2>&1; then fail "no conflict: $*"; fi
+    conflicts=$(git diff --name-only --diff-filter=U)
+    if [ -z "$conflicts" ] || echo "$conflicts" | grep -qv '^dist/'; then
+        cat "$work/log"
+        fail "other conflicts than in dist/: $conflicts"
+    fi
+    conflicts=$(echo "$conflicts" | paste -s -d ' ' -)
+}
+
+# up_to_date: what the README gives to check dist/ in a CI.
+up_to_date() { sh -c "$check" >/dev/null 2>&1; }
+
+# written_again <situation> <command>...: after this merge, the commands of the
+# README give the manifests of the program. The last command finishes the merge.
+written_again() {
+    situation=$1
+    shift
+    sh -e "$work/steps" >"$work/log" 2>&1 || { cat "$work/log"; fail "$situation: the commands of the README fail"; }
+    "$@" >"$work/log" 2>&1 || { cat "$work/log"; fail "$situation: the merge does not finish"; }
+    up_to_date || fail "$situation: dist/ is not up to date after the commands of the README"
+    [ -z "$(git status --porcelain)" ] || { git status --short; fail "$situation: the merge is not finished"; }
+}
+
+# has <file> <line>: the manifests have this line.
+has() { grep -q "^ *$2\$" "dist/$1" || fail "$situation: no \"$2\" in dist/$1"; }
+
+# team <dist>: what several people do with the project of the current directory,
+# which has just run and written <dist>. They commit dist/, as the README says.
+team() {
+    project=$(here)
+    base=$(git symbolic-ref --short HEAD)
+    git add --all
+    git commit --quiet --message "The first manifests"
+
+    # With the configuration of this machine. On Windows, it is the one that
+    # Git for Windows installs.
+    git clone --quiet "$project" "$project-clone"
+    cd "$project-clone"
+    echo "core.autocrlf here: $(git config --show-origin core.autocrlf || echo "not set")"
+    if has_cr src/main.rs; then echo "Git converts the line endings here"; else echo "Git does not convert the line endings here"; fi
+    intact "$1" "a clone"
+
+    # With the line endings of Windows, on any system.
+    git clone --quiet -c core.autocrlf=true "$project" "$project-crlf"
+    cd "$project-crlf"
+    has_cr src/main.rs || fail "Git did not convert the line endings: this clone tests nothing"
+    intact "$1" "a clone with core.autocrlf=true"
+
+    # The same clone without .gitattributes: the test above sees the difference.
+    cd "$project"
+    git checkout --quiet -b unprotected
+    git rm --quiet .gitattributes
+    git commit --quiet --message "No attributes"
+    git checkout --quiet "$base"
+    git clone --quiet -c core.autocrlf=true --branch unprotected "$project" "$project-unprotected"
+    cd "$project-unprotected"
+    if cargo run --locked --quiet >"$work/log" 2>&1; then fail "a clone runs without .gitattributes: what is it for?"; fi
+    # Windows writes dist\my-app.yaml.
+    grep -q 'my-app\.yaml: was modified since synth wrote it' "$work/log" || { cat "$work/log"; fail "another error"; }
+
+    # The commands that the README gives after a merge, and for the CI.
+    cd "$project-crlf"
+    tr -d '\r' <README.md | awk '
+        /^\*\*After a merge/ { found = 1 }
+        inside && /^```/ { exit }
+        inside { print }
+        found && /^```bash/ { inside = 1 }
+    ' >"$work/steps"
+    [ -s "$work/steps" ] || fail "the README does not say what to do after a merge"
+    check=$(tr '\r\n' '  ' <README.md | sed -n 's/.*`\(cargo run --locked && [^`]*\)`.*/\1/p')
+    [ -n "$check" ] || fail "the README does not say how to check dist/ in a CI"
+
+    change replicas src/main.rs 's/\.replicas(2)/.replicas(3)/'
+    intact "$1" "a change of branch with core.autocrlf=true"
+    change user src/web_service.rs 's/Some(65532)/Some(65533)/'
+
+    git checkout --quiet -b rebased user
+    conflict git rebase replicas
+    written_again "a rebase with conflicts in $conflicts" env GIT_EDITOR=true git rebase --continue
+    has my-app.yaml 'replicas: 3'
+    has my-app.yaml 'runAsUser: 65533'
+    echo "$situation: resolved as the README says"
+    git checkout --quiet "$base"
+
+    git merge --quiet replicas
+    conflict git merge user
+    written_again "a merge with conflicts in $conflicts" git commit --no-edit
+    has my-app.yaml 'replicas: 3'
+    has my-app.yaml 'runAsUser: 65533'
+    echo "$situation: resolved as the README says"
+
+    # One branch changes a default that no manifest uses yet, the other adds a
+    # chart that uses it. Git sees no conflict, and the manifests are wrong.
+    change default src/web_service.rs 's/replicas: 1,/replicas: 4,/'
+    change other src/main.rs 's/^    app\.add(chart);/& let mut other = Chart::new("other"); other.construct("web", WebService::new("other:1", 8080)); app.add(other);/'
+    git merge --quiet default
+    git merge --quiet --no-edit other >"$work/log" 2>&1 || { cat "$work/log"; fail "a conflict: this merge tests nothing"; }
+    situation="a merge without a conflict"
+    has other.yaml 'replicas: 1'
+    if up_to_date; then fail "$situation: the check of the CI accepts wrong manifests"; fi
+    written_again "$situation" git commit --message "Manifests"
+    has other.yaml 'replicas: 4'
+    echo "$situation: the check of the CI finds the wrong manifests, corrected as the README says"
+
+    change renamed src/main.rs 's/Chart::new("other")/Chart::new("renamed")/'
+    change user-2 src/web_service.rs 's/Some(65533)/Some(65534)/'
+    git merge --quiet renamed
+    conflict git merge user-2
+    written_again "a chart renamed, and conflicts in $conflicts" git commit --no-edit
+    has renamed.yaml 'runAsUser: 65534'
+    [ ! -e dist/other.yaml ] || fail "$situation: dist/other.yaml is still there"
+    echo "$situation: resolved as the README says"
+
+    change removed src/main.rs 's/ let mut other.*app\.add(other);//'
+    change user-3 src/web_service.rs 's/Some(65534)/Some(65535)/'
+    git merge --quiet removed
+    conflict git merge user-3
+    written_again "a chart removed, and conflicts in $conflicts" git commit --no-edit
+    has my-app.yaml 'runAsUser: 65535'
+    [ ! -e dist/renamed.yaml ] || fail "$situation: dist/renamed.yaml is still there"
+    echo "$situation: resolved as the README says"
+    cd "$project"
+}
+
 for source in $sources; do
     echo "== the project with the $source crates"
     if [ "$source" = repository ] && [ "$wanted" != "$current" ]; then
@@ -154,6 +327,7 @@ CONFIG
         cargo fmt --check
         cargo clippy --locked --all-targets -- -D warnings
     fi
+    team "$work/$source/first"
 
     # What the README says: the Service, and the second service to add.
     grep -q 'svc/my-app-web ' README.md || fail "the README does not use the Service"
@@ -180,6 +354,81 @@ CONFIG
     grep -q '^  - my-app: invalid namespace "Bad"' "$work/log" || { cat "$work/log"; fail "unreadable error"; }
     diff "$work/$source/before.yaml" dist/my-app.yaml || fail "an error changed the files"
 done
+
+# ---------------------------------------------------------------------------
+# announced <Cargo.toml>: the versions of Kubernetes that it announces.
+announced() {
+    line='# Kubernetes versions:'
+    case $(grep -c "^$line" "$1") in
+    0) fail "Cargo.toml has no comment \"$line\"" ;;
+    1) ;;
+    *) fail "Cargo.toml has several comments \"$line\"" ;;
+    esac
+    list=$(tr -d '\r' <"$1" | sed -n "s/^$line *//p")
+    [ -n "$list" ] || fail "the comment \"$line\" of Cargo.toml is empty"
+    echo "$list" | grep -qxE 'v1_[0-9]+(, v1_[0-9]+)*' ||
+        fail "the comment \"$line\" of Cargo.toml is not a list such as \"v1_33, v1_34\": $list"
+    list=$(echo "$list" | tr -d ' ' | tr ',' '\n')
+    [ -z "$(echo "$list" | sort | uniq -d)" ] || fail "the comment \"$line\" of Cargo.toml has a version twice"
+    echo "$list"
+}
+
+# unreadable <reason> <lines of Cargo.toml>: an error, not a shorter test.
+unreadable() {
+    printf '%s\n' "$2" >"$work/kubernetes/unreadable.toml"
+    if (announced "$work/kubernetes/unreadable.toml") >"$work/log" 2>&1; then fail "accepted: $2"; fi
+    grep -qF -- "$1" "$work/log" || { cat "$work/log"; fail "refused for another reason: $2"; }
+}
+
+# selects <version>: the project gives the same manifests with this version.
+selects() {
+    grep -q "^k8s-openapi = .*features = \[\"$1\"\]" Cargo.toml || fail "Cargo.toml does not select $1"
+    if [ "$lint" = yes ]; then
+        cargo clippy --locked --quiet --all-targets -- -D warnings || fail "clippy refuses the project with $1"
+    fi
+    rm -rf dist
+    cargo run --locked --quiet >/dev/null || fail "the project does not run with $1"
+    diff --strip-trailing-cr "$repo/templates/expected/my-app.yaml" dist/my-app.yaml || fail "other manifests with $1"
+    rm -rf "$work/kubernetes/first"
+    cp -R dist "$work/kubernetes/first"
+    cargo run --locked --quiet >/dev/null || fail "the project does not run twice with $1"
+    same_files "$work/kubernetes/first" dist || fail "a second run gives another result with $1"
+    cargo test --locked --quiet >"$work/log" 2>&1 || { cat "$work/log"; fail "the tests of the project fail with $1"; }
+    echo "$1: the expected manifests"
+}
+
+if [ "$kubernetes" = yes ]; then
+    echo "== the versions of Kubernetes"
+    mkdir "$work/kubernetes"
+    unreadable 'has no comment' '[dependencies]'
+    unreadable 'has several comments' '# Kubernetes versions: v1_36
+# Kubernetes versions: v1_37'
+    unreadable 'is empty' '# Kubernetes versions: '
+    unreadable 'is not a list' '# Kubernetes versions: v1_33 to v1_37'
+    unreadable 'is not a list' '# Kubernetes versions: v1_36, latest'
+    unreadable 'is not a list' '# Kubernetes versions: v1_36,'
+    unreadable 'has a version twice' '# Kubernetes versions: v1_36, v1_36'
+    generate kubernetes/new --name my-app --no-fmt || { cat "$work/log"; fail "no project"; }
+    cd my-app
+    versions=$(announced Cargo.toml)
+    echo "announced:" $versions
+    cargo generate-lockfile --quiet
+
+    # The project as it is generated. "latest" is not in the list: it is
+    # tested even if it is the same as one of the versions.
+    selects latest
+    # Not named Cargo.toml: this is a parent of the project, and Cargo would read it.
+    cp Cargo.toml "$work/kubernetes/latest.toml"
+    for version in $versions; do
+        sed "s/^\(k8s-openapi = .*\)\"latest\"/\1\"$version\"/" "$work/kubernetes/latest.toml" >Cargo.toml
+        selects "$version"
+    done
+fi
+# The rest is about names: it does not depend on the version of Kubernetes.
+if [ -z "$sources" ]; then
+    echo "the template is correct with the versions of Kubernetes"
+    exit 0
+fi
 
 # ---------------------------------------------------------------------------
 echo "== names and namespaces that are accepted"

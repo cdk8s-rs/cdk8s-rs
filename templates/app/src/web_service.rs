@@ -97,39 +97,42 @@ impl Construct for WebService {
             }),
             ..Default::default()
         };
+        let spec = DeploymentSpec {
+            replicas: Some(self.replicas),
+            selector: LabelSelector {
+                match_labels: Some(labels.clone()),
+                ..Default::default()
+            },
+            template: PodTemplateSpec {
+                metadata: Some(ObjectMeta {
+                    labels: Some(labels.clone()),
+                    ..Default::default()
+                }),
+                spec: Some(PodSpec {
+                    // The name comes from the object: the two cannot differ.
+                    service_account_name: Some(account.name().to_owned()),
+                    security_context: Some(PodSecurityContext {
+                        run_as_non_root: Some(true),
+                        run_as_user: Some(65532),
+                        seccomp_profile: Some(SeccompProfile {
+                            type_: "RuntimeDefault".to_owned(),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }),
+                    containers: vec![container],
+                    ..Default::default()
+                }),
+            },
+            ..Default::default()
+        };
+        // This field is optional in the types of Kubernetes 1.36 and before.
+        k8s_openapi::k8s_if_le_1_36! { let spec = Some(spec); }
         scope.add(
             "deployment",
             Deployment {
                 metadata: metadata(),
-                spec: DeploymentSpec {
-                    replicas: Some(self.replicas),
-                    selector: LabelSelector {
-                        match_labels: Some(labels.clone()),
-                        ..Default::default()
-                    },
-                    template: PodTemplateSpec {
-                        metadata: Some(ObjectMeta {
-                            labels: Some(labels.clone()),
-                            ..Default::default()
-                        }),
-                        spec: Some(PodSpec {
-                            // The name comes from the object: the two cannot differ.
-                            service_account_name: Some(account.name().to_owned()),
-                            security_context: Some(PodSecurityContext {
-                                run_as_non_root: Some(true),
-                                run_as_user: Some(65532),
-                                seccomp_profile: Some(SeccompProfile {
-                                    type_: "RuntimeDefault".to_owned(),
-                                    ..Default::default()
-                                }),
-                                ..Default::default()
-                            }),
-                            containers: vec![container],
-                            ..Default::default()
-                        }),
-                    },
-                    ..Default::default()
-                },
+                spec,
                 ..Default::default()
             },
         );

@@ -34,23 +34,33 @@ jobs:
             rust: 1.101.0
             target: x86_64-unknown-linux-gnu
             sha256: 9767c05c71d9e651180af4c7fca3720a5ed2079b720e20ec0d8f566a68944d73
+            options: published repository
+          # Each version compiles the types of Kubernetes again: on one system.
+          - name: kubernetes
+            os: ubuntu-latest
+            rust: 1.101.0
+            target: x86_64-unknown-linux-gnu
+            sha256: 9767c05c71d9e651180af4c7fca3720a5ed2079b720e20ec0d8f566a68944d73
+            options: kubernetes
           # The oldest Rust the template promises.
           - name: msrv
             os: ubuntu-latest
             rust: 1.89.0
             target: x86_64-unknown-linux-gnu
             sha256: 9767c05c71d9e651180af4c7fca3720a5ed2079b720e20ec0d8f566a68944d73
-            options: --no-lint
+            options: --no-lint published repository
           - name: macos
             os: macos-latest
             rust: 1.101.0
             target: aarch64-apple-darwin
             sha256: 9bf357ae5014762b9901dabd159256ce0a5f9a1164baafa4a61b7975b5d6e879
+            options: published repository
           - name: windows
             os: windows-latest
             rust: 1.101.0
             target: x86_64-pc-windows-msvc
             sha256: a0b3ecf69fe6da400d0a0e59519f78ee3236a72bc96f3d7079e07ed7d47f1166
+            options: published repository
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
