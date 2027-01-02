@@ -326,6 +326,88 @@ fn rejects_inputs_that_are_not_v1_crds() {
     assert!(err("a: [").starts_with("invalid YAML"));
 }
 
+/// The type of a document is checked before its structure: another object is
+/// not a CRD with a missing field.
+#[test]
+fn another_object_is_not_a_crd_with_a_missing_field() {
+    let err = |yaml: &str| cdk8s_crdgen::generate("x.yaml", yaml, &Default::default()).unwrap_err().to_string();
+
+    for (yaml, kind) in [
+        ("apiVersion: v1\nkind: Namespace\nmetadata: {name: n}\n", "Namespace"),
+        ("apiVersion: v1\nkind: Secret\nstringData: {password: x}\n", "Secret"),
+        ("apiVersion: v1\nkind: List\nitems: []\n", "List"),
+        (
+            "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nspec: {failurePolicy: Fail}\n",
+            "ValidatingAdmissionPolicy",
+        ),
+        ("apiVersion: example.com/v1\nkind: Widget\nspec: {group: 1}\n", "Widget"),
+        ("kind: customresourcedefinition\n", "customresourcedefinition"),
+    ] {
+        assert_eq!(err(yaml), format!("document 0: expected a CustomResourceDefinition, found {kind}"));
+    }
+    for yaml in ["spec: {}\n", "kind: 1\n", "kind: null\n", "kind: [CustomResourceDefinition]\n", "- a\n", "text\n"] {
+        assert_eq!(
+            err(yaml),
+            "document 0: expected a CustomResourceDefinition: the document has no kind, or one that is not a string",
+            "{yaml}"
+        );
+    }
+    // The old form of a CRD has `version`, not `versions`.
+    assert_eq!(
+        err(
+            "apiVersion: apiextensions.k8s.io/v1beta1\nkind: CustomResourceDefinition\nspec: {group: g, version: v1, names: {kind: K}, scope: Namespaced}\n"
+        ),
+        "document 0: unsupported apiVersion apiextensions.k8s.io/v1beta1 (only apiextensions.k8s.io/v1)"
+    );
+}
+
+/// A CRD that is incomplete keeps serde's message, with the field.
+#[test]
+fn an_incomplete_crd_names_its_field() {
+    let err = |yaml: &str| cdk8s_crdgen::generate("x.yaml", yaml, &Default::default()).unwrap_err().to_string();
+    let head = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n";
+    for (rest, problem) in [
+        ("", "missing field `spec`"),
+        ("spec: {}\n", "missing field `group`"),
+        ("spec: {group: g}\n", "missing field `names`"),
+        ("spec: {group: g, names: {}}\n", "missing field `kind`"),
+        ("spec: {group: g, names: {kind: K}, scope: Namespaced}\n", "missing field `versions`"),
+        ("spec: {group: 1}\n", "invalid type: integer `1`, expected a string"),
+    ] {
+        assert_eq!(err(&format!("{head}{rest}")), format!("document 0: {problem}"), "{rest}");
+    }
+    let spec = "spec: {group: g, names: {kind: K}, scope: Namespaced, versions: []}\n";
+    assert_eq!(err(&format!("kind: CustomResourceDefinition\n{spec}")), "document 0: missing field `apiVersion`");
+    assert_eq!(
+        err(&format!("apiVersion: 1\nkind: CustomResourceDefinition\n{spec}")),
+        "document 0: invalid type: integer `1`, expected a string"
+    );
+}
+
+/// The `kind` and the `apiVersion` of any document can be shown: they are
+/// escaped, and a long one is given by its size.
+#[test]
+fn an_odd_type_cannot_forge_a_message() {
+    let err = |yaml: &str| cdk8s_crdgen::generate("x.yaml", yaml, &Default::default()).unwrap_err().to_string();
+    let long = "K".repeat(65);
+    for (kind, shown) in [
+        ("\"A\\nerror: forged\"", "\"A\\nerror: forged\""),
+        ("\"\\e[31mRed\"", "\"\\u{1b}[31mRed\""),
+        ("\"\"", "\"\""),
+        (long.as_str(), "<65 bytes>"),
+        (&long[1..], &long[1..]),
+    ] {
+        assert_eq!(
+            err(&format!("apiVersion: v1\nkind: {kind}\n")),
+            format!("document 0: expected a CustomResourceDefinition, found {shown}")
+        );
+        assert_eq!(
+            err(&format!("apiVersion: {kind}\nkind: CustomResourceDefinition\n")),
+            format!("document 0: unsupported apiVersion {shown} (only apiextensions.k8s.io/v1)")
+        );
+    }
+}
+
 /// The input may be a Secret given by mistake: a YAML error gives its cause,
 /// line and column, and none of the lines around it.
 #[test]
