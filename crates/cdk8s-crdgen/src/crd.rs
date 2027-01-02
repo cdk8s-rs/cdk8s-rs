@@ -11,7 +11,11 @@ use serde_json::Value;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Crd {
+    /// Required, like `kind`. Their values are checked before, by `parse_crd`
+    /// and by the batch API.
+    #[allow(dead_code)]
     pub api_version: String,
+    #[allow(dead_code)]
     pub kind: String,
     /// Only `metadata.name` is read, by the identity checks of the batch API
     /// (G4.2); any value is accepted here, so `generate()` is not affected.

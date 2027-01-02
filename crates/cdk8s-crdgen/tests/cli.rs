@@ -360,6 +360,23 @@ fn the_single_file_mode_fails_with_1() {
     assert_eq!((run.code, run.stdout), (0, help));
 }
 
+/// Another object among the inputs is named, by its position, and nothing is
+/// written.
+#[test]
+fn another_object_in_the_single_file_mode_is_named_and_nothing_is_written() {
+    let temp = Temp::new("single-other");
+    let widgets = fs::read_to_string(fixture("widgets.yaml")).unwrap();
+    let other = format!("apiVersion: v1\nkind: Secret\nmetadata: {{name: s}}\nstringData: {{password: {MARKER}}}\n");
+    temp.write("other.yaml", &other);
+    temp.write("both.yaml", format!("{widgets}---\n{other}"));
+    let documents = widgets.split("\n---\n").count();
+    for (input, document) in [("other.yaml", 0), ("both.yaml", documents)] {
+        let run = run_unchanged(&temp, [input, "-o", "types.rs"]);
+        let expected = format!("error: document {document}: expected a CustomResourceDefinition, found Secret\n");
+        assert_eq!((run.code, run.stdout.as_str(), run.stderr.as_str()), (1, "", expected.as_str()), "{input}");
+    }
+}
+
 /// A YAML error names the input, with its own line and column even when
 /// several inputs are joined, and shows none of its lines.
 #[test]

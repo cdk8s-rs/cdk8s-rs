@@ -160,6 +160,7 @@ pub use ir::Reason as IdentifierReason;
 use serde_json::Value;
 
 use crate::crd::Crd;
+use crate::ir::Shown;
 
 /// The start of every file cdk8s-crdgen generates, followed by its version.
 /// [`output`] recognises a stale generated file by it.
@@ -293,15 +294,34 @@ fn render(source_name: &str, crds: &[Crd], include_unserved: bool) -> Result<(St
 
 fn parse_crd(index: usize, doc: Value) -> Result<Crd, Error> {
     let invalid = |message: String| Error::InvalidCrd { index, message };
+    // The type first, as the batch API does: another object is not a CRD with
+    // a missing field.
+    let field = |name: &str| doc.get(name).and_then(Value::as_str);
+    match field("kind") {
+        Some("CustomResourceDefinition") => {}
+        Some(kind) => {
+            return Err(invalid(format!("expected a CustomResourceDefinition, found {}", type_name(kind))));
+        }
+        None => {
+            return Err(invalid(
+                "expected a CustomResourceDefinition: the document has no kind, or one that is not a string".to_owned(),
+            ));
+        }
+    }
+    // serde reports an apiVersion that is missing or not a string.
+    if let Some(version) = field("apiVersion").filter(|version| *version != "apiextensions.k8s.io/v1") {
+        return Err(invalid(format!("unsupported apiVersion {} (only apiextensions.k8s.io/v1)", type_name(version))));
+    }
     let mut crd: Crd = serde_json::from_value(doc).map_err(|e| invalid(e.to_string()))?;
     crd.document = index;
-    if crd.kind != "CustomResourceDefinition" {
-        return Err(invalid(format!("expected a CustomResourceDefinition, found {}", crd.kind)));
-    }
-    if crd.api_version != "apiextensions.k8s.io/v1" {
-        return Err(invalid(format!("unsupported apiVersion {} (only apiextensions.k8s.io/v1)", crd.api_version)));
-    }
     Ok(crd)
+}
+
+/// A `kind` or an `apiVersion` of the input, for an error: as it is when it
+/// looks like one, or else as [`Shown`] gives it.
+fn type_name(name: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '/');
+    if (1..=64).contains(&name.len()) && name.chars().all(plain) { name.to_owned() } else { Shown(name).to_string() }
 }
 
 #[cfg(test)]
