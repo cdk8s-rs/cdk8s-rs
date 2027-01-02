@@ -672,7 +672,7 @@ EOF"#,
                 problems,
                 [
                     "app/web: document 3 (line 17, from app/templates/migrate.yaml): ConfigMap migrate is a Helm hook (pre-upgrade); Hooks::Reject refuses every hook",
-                    "app/web: import: 1 document(s) of Helm's output refused; nothing is imported",
+                    "app/web: import: 1 document(s) of Helm's output refused; nothing is imported. To keep the refused hooks as ordinary objects, call hooks(Hooks::KeepInstallUpgrade); to leave out every hook, call hooks(Hooks::Omit)",
                 ]
             );
         }
@@ -722,7 +722,7 @@ EOF"#,
         [
             "app/web: document 2 (line 9, from app/templates/known.yaml): ConfigMap known is a Helm hook (post-install, pre-upgrade); Hooks::Reject refuses every hook",
             "app/web: document 3 (line 17, from app/templates/unknown.yaml): ConfigMap unknown has a helm.sh/hook annotation with an unknown event, or that is not a string; Helm should have dropped it",
-            "app/web: import: 2 document(s) of Helm's output refused; nothing is imported",
+            "app/web: import: 2 document(s) of Helm's output refused; nothing is imported. To keep the refused hooks as ordinary objects, call hooks(Hooks::KeepInstallUpgrade); to leave out every hook, call hooks(Hooks::Omit)",
         ]
     );
 }

@@ -12,7 +12,7 @@ use crate::determinism::{self, Finding};
 use crate::error::{Error, ErrorKind, Run, SensitiveDiagnostics, Stage};
 use crate::exclude::{self, Exclusion};
 use crate::handle::Helm;
-use crate::origin::origins;
+use crate::origin::{Origin, origins};
 use crate::policy::{Crds, Decision, HOOK_ANNOTATIONS, Hooks, Omitted, Policy};
 use crate::process::helm::{self, KIRITIMATI, Template, UTC};
 use crate::process::{Sandbox, values};
@@ -489,6 +489,8 @@ impl<V: Serialize> HelmChart<V> {
         let (excluded, unmatched) = exclude::apply(&exclusions, &manifests, &self.namespace);
         let mut kept = Vec::with_capacity(origins.len());
         let mut refused = Vec::new();
+        // The refused documents of `templates/`: hooks.
+        let mut refused_hooks = Vec::new();
         for (index, ((document, (origin, source)), excluded)) in manifests.iter().zip(origins).zip(excluded).enumerate()
         {
             match self.policy.decide(origin, document, excluded) {
@@ -498,6 +500,9 @@ impl<V: Serialize> HelmChart<V> {
                     kept.push(None);
                 }
                 Decision::Refuse(why) => {
+                    if origin == Origin::Templates {
+                        refused_hooks.push(document);
+                    }
                     refused.push(format!(
                         "document {} (line {}, from {source}): {} {why}",
                         index + 1,
@@ -525,10 +530,11 @@ impl<V: Serialize> HelmChart<V> {
             for problem in refused {
                 scope.report(problem);
             }
+            let advice = self.policy.advice(&refused_hooks).map(|advice| format!(". {advice}")).unwrap_or_default();
             return Err(Error::new(
                 Stage::Import,
                 ErrorKind::RefusedObjects,
-                format!("{count} document(s) of Helm's output refused; nothing is imported"),
+                format!("{count} document(s) of Helm's output refused; nothing is imported{advice}"),
             )
             .with_diagnostics(diagnostics));
         }

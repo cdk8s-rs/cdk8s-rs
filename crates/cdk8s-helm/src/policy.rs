@@ -122,6 +122,17 @@ const KNOWN: [&str; 10] = [
 const INSTALL_UPGRADE: [&str; 4] = ["pre-install", "post-install", "pre-upgrade", "post-upgrade"];
 const TESTS: [&str; 2] = ["test", "test-success"];
 
+/// The end of the problem that sums up refused hooks: the calls that settle
+/// all of them, in alternatives separated by `; `. Fixed sentences: nothing of
+/// the chart is in them.
+const OMIT_TESTS: &str = "To leave out the tests of the chart, call omit_tests()";
+const KEEP_HOOKS: &str = "To keep the refused hooks as ordinary objects, call hooks(Hooks::KeepInstallUpgrade); \
+                          to leave out every hook, call hooks(Hooks::Omit)";
+const OMIT_TESTS_KEEP_HOOKS: &str = "To leave out the tests of the chart and keep the other refused hooks as ordinary \
+                                     objects, call both omit_tests() and hooks(Hooks::KeepInstallUpgrade); \
+                                     to leave out every hook, call hooks(Hooks::Omit)";
+const OMIT_HOOKS: &str = "To leave out every hook, call hooks(Hooks::Omit)";
+
 /// The decision for one document.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Decision {
@@ -163,6 +174,30 @@ impl Policy {
                 }
                 self.template(document)
             }
+        }
+    }
+
+    /// What to call so that no hook of `refused`, documents from `templates/`,
+    /// is refused any more. Each call is there because a refusal needs it: the
+    /// decision is asked again with it. `None` when there is nothing to
+    /// settle; an anomaly of the render is not a choice, and is ignored.
+    ///
+    /// [`Hooks::Omit`] settles any refusal, since Helm then writes no hook. It
+    /// is not advised for tests alone: it would leave out the other hooks too.
+    pub(crate) fn advice(&self, refused: &[&Document]) -> Option<&'static str> {
+        let hooks: Vec<&Document> = refused.iter().copied().filter(|d| self.hook_anomaly(d).is_none()).collect();
+        let settles = |policy: Self| !hooks.iter().any(|d| matches!(policy.template(d), Decision::Refuse(_)));
+        let keep = Self { hooks: Hooks::KeepInstallUpgrade, ..*self };
+        if settles(*self) {
+            None
+        } else if settles(Self { omit_tests: true, ..*self }) {
+            Some(OMIT_TESTS)
+        } else if settles(keep) {
+            Some(KEEP_HOOKS)
+        } else if settles(Self { omit_tests: true, ..keep }) {
+            Some(OMIT_TESTS_KEEP_HOOKS)
+        } else {
+            Some(OMIT_HOOKS)
         }
     }
 
@@ -360,6 +395,121 @@ mod tests {
             // Without the option, a test hook is refused.
             assert!(refused(&decide(policy(hooks, Crds::Include, false), Origin::Templates, Some("test"))));
         }
+    }
+
+    /// The advice for the refusals of `policy` among objects with `hooks`.
+    fn advice(policy: Policy, hooks: &[&str]) -> Option<&'static str> {
+        let manifests: Vec<Manifests> = hooks.iter().map(|hook| document(Some(hook))).collect();
+        policy.advice(&refusals(policy, &manifests.iter().flat_map(Manifests::iter).collect::<Vec<_>>()))
+    }
+
+    /// The documents that `policy` refuses.
+    fn refusals<'a>(policy: Policy, documents: &[&'a Document]) -> Vec<&'a Document> {
+        documents.iter().copied().filter(|d| refused(&policy.decide(Origin::Templates, d, false))).collect()
+    }
+
+    #[test]
+    fn the_advice_is_for_the_hooks_refused() {
+        let reject = policy(Hooks::Reject, Crds::Include, false);
+        let keep = policy(Hooks::KeepInstallUpgrade, Crds::Include, false);
+        let without_tests = |policy| Policy { omit_tests: true, ..policy };
+        for test in ["test", "test-success", "test,test-success"] {
+            assert_eq!(advice(reject, &[test]), Some(OMIT_TESTS), "{test}");
+            assert_eq!(advice(keep, &[test]), Some(OMIT_TESTS), "{test}");
+            assert_eq!(advice(keep, &[test, "pre-install"]), Some(OMIT_TESTS), "{test}");
+            assert_eq!(advice(reject, &[test, "post-upgrade"]), Some(OMIT_TESTS_KEEP_HOOKS), "{test}");
+            assert_eq!(advice(without_tests(reject), &[test, "post-upgrade"]), Some(KEEP_HOOKS), "{test}");
+            assert_eq!(advice(reject, &[test, "pre-delete"]), Some(OMIT_HOOKS), "{test}");
+            assert_eq!(advice(keep, &[test, "pre-delete"]), Some(OMIT_HOOKS), "{test}");
+        }
+        for kept in ["pre-install", "post-install", "pre-upgrade", "post-upgrade", "pre-install,post-upgrade"] {
+            assert_eq!(advice(reject, &[kept]), Some(KEEP_HOOKS), "{kept}");
+            assert_eq!(advice(reject, &[kept, "post-rollback"]), Some(OMIT_HOOKS), "{kept}");
+            assert_eq!(advice(keep, &[kept]), None, "{kept}: not refused");
+        }
+        let others =
+            ["pre-delete", "post-delete", "pre-rollback", "post-rollback", "pre-install,test", "test,pre-delete"];
+        for policy in [reject, keep, without_tests(reject), without_tests(keep)] {
+            for other in others {
+                assert_eq!(advice(policy, &[other]), Some(OMIT_HOOKS), "{policy:?} {other}");
+            }
+            assert_eq!(advice(policy, &[]), None);
+            // An anomaly of the render is not a choice, and hides no advice.
+            assert_eq!(advice(policy, &["bogus", ""]), None);
+            assert_eq!(advice(policy, &["bogus", "pre-delete"]), Some(OMIT_HOOKS));
+        }
+        assert_eq!(advice(policy(Hooks::Omit, Crds::Include, false), &["pre-install"]), None);
+    }
+
+    /// The policies a sentence advises, one per alternative: what its calls
+    /// make of `policy`.
+    fn advised(policy: Policy, sentence: &str) -> Vec<Vec<Policy>> {
+        let calls = |alternative: &str| {
+            let mut calls: Vec<fn(Policy) -> Policy> = Vec::new();
+            if alternative.contains("omit_tests()") {
+                calls.push(|p| Policy { omit_tests: true, ..p });
+            }
+            if alternative.contains("hooks(Hooks::KeepInstallUpgrade)") {
+                calls.push(|p| Policy { hooks: Hooks::KeepInstallUpgrade, ..p });
+            }
+            if alternative.contains("hooks(Hooks::Omit)") {
+                calls.push(|p| Policy { hooks: Hooks::Omit, ..p });
+            }
+            assert!(!calls.is_empty(), "{alternative}");
+            calls
+        };
+        // All the calls, then all but one: each of them is needed.
+        sentence
+            .split("; ")
+            .map(|alternative| {
+                let calls = calls(alternative);
+                let with = |skipped: Option<usize>| {
+                    let kept = calls.iter().enumerate().filter(|(i, _)| Some(*i) != skipped);
+                    kept.fold(policy, |p, (_, call)| call(p))
+                };
+                std::iter::once(None).chain((0..calls.len()).map(Some)).map(with).collect()
+            })
+            .collect()
+    }
+
+    /// Each alternative settles every refusal, and needs each of its calls.
+    #[test]
+    fn following_any_advice_settles_every_refused_hook() {
+        // Under --no-hooks, Helm writes no hook at all.
+        let settles = |p: Policy, found: &[&Document]| p.hooks == Hooks::Omit || refusals(p, found).is_empty();
+        let pool: Vec<Manifests> = KNOWN
+            .iter()
+            .copied()
+            .chain(["test,test-success", "pre-install,test", "pre-install,pre-delete"])
+            .map(|hook| document(Some(hook)))
+            .collect();
+        let pool: Vec<&Document> = pool.iter().flat_map(Manifests::iter).collect();
+        let mut seen = std::collections::BTreeSet::new();
+        for hooks in [Hooks::Reject, Hooks::KeepInstallUpgrade] {
+            for omit_tests in [false, true] {
+                let policy = policy(hooks, Crds::Include, omit_tests);
+                // Every one, two or three of them, in one order.
+                for (i, a) in pool.iter().enumerate() {
+                    for (j, b) in pool.iter().enumerate().skip(i) {
+                        for c in &pool[j..] {
+                            let found = [*a, *b, *c];
+                            let refused = refusals(policy, &found);
+                            let sentence = policy.advice(&refused);
+                            assert_eq!(sentence.is_some(), !refused.is_empty(), "{policy:?} {found:?}");
+                            let Some(sentence) = sentence else { continue };
+                            seen.insert(sentence);
+                            for alternative in advised(policy, sentence) {
+                                assert!(settles(alternative[0], &found), "{policy:?} {found:?}: {sentence}");
+                                for fewer in &alternative[1..] {
+                                    assert!(!settles(*fewer, &found), "{policy:?} {found:?}: {sentence}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(seen.len(), 4, "{seen:?}");
     }
 
     #[test]
