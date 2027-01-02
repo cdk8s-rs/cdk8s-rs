@@ -496,14 +496,19 @@ paths, never values, which may be secrets; YAML errors do not quote the
 source.
 
 **Round trip.** Each object is deserialized into its type, serialized again
-and compared with what was read, nulls removed on both sides. Two
+and compared with what was read, nulls removed on both sides. Three
 differences are accepted, and only these:
 - an integer that comes back as a float of equal value at `minimum`,
   `maximum` or `multipleOf` of a `CustomResourceDefinition` schema node
   (these fields are `float64` in Kubernetes);
 - a number that comes back as the exact string `Quantity` makes of it, when
   that string is a valid quantity (`cpu: 1` and `cpu: "1"` are the same
-  quantity).
+  quantity);
+- `apiVersion: v1` and `kind: PersistentVolumeClaim`, added to an item of
+  `spec.volumeClaimTemplates` of an `apps/v1` `StatefulSet` that leaves them
+  out. Its Rust type holds whole objects there and always writes both, as the
+  API server does. No other manifest of k8s-openapi 0.29 holds an object inside
+  another one. Any other field that is added is refused, there and elsewhere.
 
 Anything else, such as a field the type does not know, is a problem that
 names the object, the path and the Rust type: the object is not added.

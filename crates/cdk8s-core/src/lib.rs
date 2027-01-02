@@ -128,7 +128,12 @@ pub mod __include {
 struct NonExhaustive;
 
 /// Synthesis error.
-#[derive(Debug, thiserror::Error)]
+///
+/// Its `Debug` is its `Display`, one problem per line: a `main` that returns
+/// the error prints its `Debug`. In 0.1.0, `{:?}` showed the variants and
+/// their fields instead. To tell errors apart, match on the variants, not on
+/// the text.
+#[derive(thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
     /// The app is invalid. Contains every problem found.
@@ -175,6 +180,12 @@ pub enum Error {
         /// Each change that could not be undone: its path and the error.
         rollback: Vec<(PathBuf, std::io::Error)>,
     },
+}
+
+impl std::fmt::Debug for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
 }
 
 fn list(problems: &[Problem]) -> String {
