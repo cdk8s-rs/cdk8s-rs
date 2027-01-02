@@ -41,10 +41,35 @@ It generates projects from your working tree into a temporary directory, and che
 clones, branches and merges, with the commands that the README of the project gives.
 
 The CI runs the first three on Linux, macOS and Windows, `published` and `repository` with the oldest Rust supported, and
-`render` with the oldest cargo-generate supported. It runs `kubernetes` on Linux only. All of them run every week too: the projects have no `Cargo.lock`, so a new version of a dependency can break them
-without a change here.
+`render` with the oldest cargo-generate supported. It runs `kubernetes` on Linux only.
+
+A fifth part runs only when you ask for it, on Linux or macOS:
+
+- `readme`: what the [README](../README.md#with-the-template-recommended) tells a new user to do, with the template that
+  is on GitHub, not yours, and the cargo-generate that you have. Run it from an up-to-date `main`: it compares the result
+  with the expected manifests of your files.
 
 On Windows, set `TMPDIR` to a short directory, such as `C:/t`, for the longest names.
+
+### Every week
+
+The projects have no `Cargo.lock`, and the README installs the latest cargo-generate: both can break without a change
+here. Two workflows share the work:
+
+| Workflow | When | What |
+|---|---|---|
+| `template.yml` | Pull requests and `main` | Its six jobs, with the versions written in the file |
+| `weekly.yml` | Mondays, or by hand | `readme` and `render`, with the latest cargo-generate and Rust. The six jobs again, with the latest Rust except in `msrv` |
+
+When `weekly` fails, GitHub writes to the person who last changed its schedule, or who enabled it again. To run it by
+hand: *Actions*, *weekly*, *Run workflow*. Do not make it a required check: a pull request cannot fix what it finds.
+`template.yml` has no schedule, so that the pause described below never stops the checks of the pull requests.
+
+Started from another branch, the job `readme` still checks `main`, as it is on GitHub. Only the six jobs check the branch.
+
+**After 60 days without activity in the repository**, GitHub disables `weekly`, and no longer runs it. To start it again:
+*Actions*, *weekly*, *Enable workflow*, then *Run workflow* to catch up. Look at it when you come back to the project
+after a break.
 
 ### By hand, on Windows
 

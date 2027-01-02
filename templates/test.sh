@@ -4,33 +4,37 @@
 # only to a temporary directory.
 #
 # Usage, from anywhere:
-#   templates/test.sh [--no-lint] [render|published|repository|kubernetes]...
+#   templates/test.sh [--no-lint] [render|published|repository|kubernetes|readme]...
 #
 # - render: the questions, the names and the files, without compiling;
 # - published: the project as the user gets it, with the crates of crates.io;
 # - repository: the same project with the crates of this repository, to find
 #   what would break it before a release;
 # - kubernetes: the project as the user gets it, with each version of
-#   Kubernetes that its Cargo.toml announces.
+#   Kubernetes that its Cargo.toml announces;
+# - readme: what the README tells a new user to do, with the template that is
+#   on GitHub, not this one. Not on Windows, where Python has no terminal.
 #
-# All by default. --no-lint leaves out rustfmt and clippy, whose advice
-# changes with the version of Rust.
+# All but `readme` by default. --no-lint leaves out rustfmt and clippy, whose
+# advice changes with the version of Rust.
 set -eu
 
 lint=yes
 sources=
 render=no
 kubernetes=no
+readme=no
 for arg in "$@"; do
     case $arg in
     --no-lint) lint=no ;;
     render) render=yes ;;
     published | repository) sources="$sources $arg" ;;
     kubernetes) kubernetes=yes ;;
-    *) echo "usage: $0 [--no-lint] [render|published|repository|kubernetes]..." >&2 && exit 2 ;;
+    readme) readme=yes ;;
+    *) echo "usage: $0 [--no-lint] [render|published|repository|kubernetes|readme]..." >&2 && exit 2 ;;
     esac
 done
-if [ "$render$sources$kubernetes" = nono ]; then
+if [ "$render$sources$kubernetes$readme" = nonono ]; then
     render=yes
     sources="published repository"
     kubernetes=yes
@@ -158,6 +162,19 @@ ignored() {
     grep -qF "\"$1\" is ignored: the project is named \"$2\"" "$work/log" || { cat "$work/log"; fail "no message about $1"; }
 }
 
+# ask <answers>...: the command of the user, in a terminal, with the template of
+# this copy or the one on GitHub.
+from=copy
+new_ui=
+ask() {
+    if [ "$from" = github ]; then
+        # shellcheck disable=SC2086 # no option, or one
+        python3 "$repo/templates/terminal.py" "$@" -- cargo generate $new_ui cdk8s-rs/cdk8s-rs templates/app
+    else
+        python3 "$repo/templates/terminal.py" "$@" -- cargo generate --git "$work/template" templates/app
+    fi
+}
+
 # asked <project or ""> <answers>...: answers the question in a terminal.
 asked() {
     project=$1
@@ -171,14 +188,18 @@ answered() {
     shift
     cd "$work/$new"
     status=0
-    python3 "$repo/templates/terminal.py" "$@" -- cargo generate --git "$work/template" templates/app \
-        >"$work/log" 2>&1 || status=$?
+    ask "$@" >"$work/log" 2>&1 || status=$?
     if [ -n "$project" ]; then
         [ "$status" = 0 ] || { cat "$work/log"; fail "no project, status $status: $*"; }
         consistent "$project" "$project" "$*"
     else
-        # Interrupted: 130 is 128 and the signal of Ctrl-C.
-        [ "$status" = 130 ] || { cat "$work/log"; fail "not interrupted, status $status: $*"; }
+        # Interrupted: stopped by the signal of Ctrl-C (128 and 2), or, with
+        # the new questions of cargo-generate, 1 and a message that says so.
+        case $status in
+        130) ;;
+        1) grep -qiE 'cancell?ed|interrupted' "$work/log" || { cat "$work/log"; fail "another error than an interruption: $*"; } ;;
+        *) cat "$work/log" && fail "not interrupted, status $status: $*" ;;
+        esac
         [ -z "$(ls -A "$work/$new")" ] || fail "something is left: $*"
     fi
 }
@@ -615,6 +636,65 @@ if [ "$kubernetes" = yes ]; then
         selects "$version"
     done
 fi
+
+# What a new user does, with what they get today: the template on GitHub, the
+# crates of crates.io, and the cargo-generate and the Rust of this machine.
+# This copy only gives the test, the README and the expected manifests.
+
+# said <page> <command>...: the page gives these commands. The test runs them.
+said() {
+    page=$1
+    shift
+    for line in "$@"; do
+        grep -qE -- "^$line( +#.*)?\$" "$page" || fail "$page does not say: $line"
+    done
+}
+
+if [ "$readme" = yes ]; then
+    echo "== the README, with $(cargo generate --version) and $(rustc --version)"
+    said "$repo/README.md" 'cargo install --locked cargo-generate' \
+        'cargo generate cdk8s-rs/cdk8s-rs templates/app' 'cargo run'
+    from=github
+    asked '' 2048 '^C'
+    answered my-app con my-app # in the same directory
+    echo "the question, two refusals, Ctrl-C and a second try: correct"
+    cp -R "$work/$new/my-app" "$work/new-user"
+
+    # The questions that cargo-generate announces as its next default. Once
+    # they are, the option goes away, and the lines above test them.
+    if cargo generate --help >"$work/help" && grep -q -- --try-new-ui "$work/help"; then
+        new_ui=--try-new-ui
+        asked '' 2048 '^C'
+        answered my-app con my-app
+        new_ui=
+        diff -r --exclude=.git "$work/new-user" "$work/$new/my-app" || fail "--try-new-ui gives another project"
+        echo "the same with --try-new-ui: correct"
+    else
+        echo "NOT TESTED: this cargo-generate has no --try-new-ui"
+    fi
+    from=copy
+
+    (
+        cd "$work/new-user"
+        # Cargo compiles in the project, as for a user.
+        unset CARGO_TARGET_DIR
+        said README.md 'cargo run' 'cargo test'
+        cargo run
+        [ -d target ] || fail "Cargo does not compile in the project"
+        git check-ignore --quiet target || fail "Git does not ignore target/"
+        core=$(cargo tree --depth 1 --prefix none | grep '^cdk8s-core ')
+        echo "$core"
+        case $core in *"("*) fail "not the published crate" ;; esac
+        diff "$repo/templates/expected/my-app.yaml" dist/my-app.yaml || fail "the manifests are not the expected ones"
+        cargo test
+        git add --all
+        git commit --quiet --message "The first manifests"
+        cargo run
+        [ -z "$(git status --porcelain)" ] || { git status --short; git diff; fail "a second run changes something"; }
+    )
+    echo "the manifests are the expected ones, and a second run changes nothing"
+fi
+
 # The rest compiles, with the crates of the last source.
 if [ -z "$sources" ]; then
     echo "the template is correct"
